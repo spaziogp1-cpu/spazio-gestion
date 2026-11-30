@@ -188,3 +188,21 @@ export type Visita = {
   origen?: string;
   email?: string | null;
 };
+
+export type MuebleStock = {
+  id: string;
+  producto: string;
+  modelo: string | null;
+  color: string | null;
+  puntas: string | null;
+  tapa: string | null;
+  material: string | null;
+  medidas: string | null;
+  cantidad: number;
+  precio: number | null;
+  ubicacion: string;
+  foto_ruta: string | null;
+  notas: string | null;
+  creado_en: string;
+  actualizado_en: string;
+};

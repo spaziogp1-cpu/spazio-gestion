@@ -45,16 +45,35 @@ export async function crearPedido(_prev: Estado, fd: FormData): Promise<Estado> 
       medidas: col('medidas')[i],
       cantidad: Math.max(1, Math.round(leerMonto(fd.getAll('item_cantidad')[i] ?? '1')) || 1),
       precio: fd.getAll('item_precio')[i] ? leerMonto(fd.getAll('item_precio')[i]) : null,
+      stock: col('stock')[i],
     }))
     .filter((it) => it.producto || it.modelo || it.medidas);
   if (items.length === 0) return { error: 'Cargá al menos un producto.' };
   for (const it of items) if (!it.producto) it.producto = 'mesa';
+
+  // Muebles que salen del stock: antes de guardar se revisa que alcancen.
+  const deStock = items.filter((it): it is typeof it & { stock: string } => Boolean(it.stock));
+  const todoDeStock = deStock.length === items.length;
+  if (deStock.length) {
+    const pide = new Map<string, number>();
+    for (const it of deStock) pide.set(it.stock, (pide.get(it.stock) ?? 0) + it.cantidad);
+    const { data: hay } = await supabase.from('stock').select('id, cantidad, producto, modelo').in('id', [...pide.keys()]);
+    for (const [id, n] of pide) {
+      const m = (hay ?? []).find((x) => x.id === id);
+      if (!m) return { error: 'Uno de los muebles ya no está en stock. Volvé a elegirlo.' };
+      if (m.cantidad < n) return { error: `Del stock quedan ${m.cantidad} de ${[m.producto, m.modelo].filter(Boolean).join(' ')}.` };
+    }
+  }
 
   const fechaVenta = fechaValida(texto(fd.get('fecha_venta'))) ?? hoyAR();
 
   // Estructura cromada: 30-35 días hábiles; el resto, 20-25. Se detecta por el producto
   // y se puede marcar a mano; si se marcó a mano, queda anotado para el remito.
   let observaciones = texto(fd.get('observaciones'));
+  if (deStock.length) {
+    const linea = todoDeStock ? 'Entrega inmediata: sale del stock' : `Sale del stock: ${deStock.map((it) => [it.producto, it.modelo, it.medidas].filter(Boolean).join(' ')).join(', ')}`;
+    observaciones = observaciones ? `${linea}\n${observaciones}` : linea;
+  }
   const marcado = fd.get('lleva_cromado') === 'on';
   if (marcado && !pedidoLlevaCromado(items, observaciones)) {
     observaciones = observaciones ? `${observaciones}\nLleva estructura cromada` : 'Lleva estructura cromada';
@@ -103,10 +122,20 @@ export async function crearPedido(_prev: Estado, fd: FormData): Promise<Estado> 
       pauta: pauta === 'si' ? true : pauta === 'no' ? false : null,
       campana: texto(fd.get('campana')),
       dm_inbound: texto(fd.get('dm_inbound')),
-      items,
+      items: items.map(({ stock: _s, ...it }) => it),
     },
   });
   if (error || !id) return { error: `No se pudo guardar el pedido: ${error?.message ?? 'error desconocido'}` };
+
+  // Se descuenta del stock y, si todo el pedido sale de ahí, ya está fabricado.
+  for (const it of deStock) {
+    const { error: e } = await supabase.rpc('stock_mover', { p_stock: it.stock, p_cambio: -it.cantidad, p_motivo: 'venta', p_pedido: id, p_nota: null });
+    if (e) console.error('descontar stock', e.message);
+  }
+  if (deStock.length) {
+    if (todoDeStock) await supabase.from('pedidos').update({ etapa: 'lista' }).eq('id', id);
+    revalidatePath('/stock');
+  }
 
   // Si viene de un presupuesto del cotizador, queda vinculado y aprobado.
   const presupuestoId = texto(fd.get('presupuesto_id'));

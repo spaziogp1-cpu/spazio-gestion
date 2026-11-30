@@ -22,6 +22,7 @@ import {
   IconoProduccion,
   IconoProveedores,
   IconoShowroom,
+  IconoStock,
   IconoTareas,
 } from './iconos';
 
@@ -31,6 +32,7 @@ export const SECCIONES = [
   { href: '/pedidos', nombre: 'Pedidos', Icono: IconoPedidos, color: 'naranja' },
   { href: '/cotizador', nombre: 'Cotizador', Icono: IconoCotizador, color: 'violeta' },
   { href: '/produccion', nombre: 'Producción', Icono: IconoProduccion, color: 'rosa' },
+  { href: '/stock', nombre: 'Stock', Icono: IconoStock, color: 'verde' },
   { href: '/entregas', nombre: 'Entregas', Icono: IconoEntregas, color: 'azul' },
   { href: '/tareas', nombre: 'Tareas', Icono: IconoTareas, color: 'violeta' },
   { href: '/calendario', nombre: 'Calendario', Icono: IconoCalendario, color: 'azul' },

@@ -1288,3 +1288,9 @@ input.formula { font-size: 16px; }
   }
   .btn:hover, .btn:active, .dash-kpi:hover { translate: none !important; scale: none !important; }
 }
+
+/* Stock para entrega inmediata */
+.stock-tarjeta { overflow: hidden; display: flex; flex-direction: column; }
+.stock-foto { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-2); }
+.stock-foto-vacia { display: grid; place-items: center; color: var(--ink-3); font-size: 13px; }
+.stock-foto-vista { width: 100%; max-width: 280px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }

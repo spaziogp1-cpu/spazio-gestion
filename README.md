@@ -42,6 +42,7 @@ Stack: Next.js + Supabase + Vercel. La especificación completa está en el docu
 22. `supabase/migrations/0028_velocidad.sql` — velocidad: reglas de acceso que se calculan una vez por consulta e índices para ordenar pedidos
 22. `supabase/migrations/0028_plazos_cromado.sql` — plazos de producción: 20-25 días hábiles, y 30-35 con estructura cromada (opcional: sin correrla la app usa esos mismos valores)
 22. `supabase/importaciones/2026-10_float10_mesas_altas.sql` — mesas altas: además del laminado 5+5, float 10 mm en incoloro, gris y bronce
+23. `supabase/migrations/0029_stock.sql` — stock para entrega inmediata: muebles hechos con foto, cantidad y precio; al venderlos se descuentan y el pedido arranca como «Fabricada»
 
 ## Variables en Vercel (Settings → Environment Variables)
 

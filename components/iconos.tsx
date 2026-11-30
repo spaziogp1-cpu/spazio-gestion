@@ -45,6 +45,12 @@ export const IconoWhatsApp = (p: P) => (
     <path d="M9 9.5c.3 2.2 2.3 4.2 4.5 4.5l1-1.2 2 .9c-.3 1.1-1.2 1.8-2.3 1.8C10.6 15.5 8 12.9 8 9.8 8 8.7 8.7 7.8 9.8 7.5l.9 2z" />
   </svg>
 );
+export const IconoStock = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+    <path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
+  </svg>
+);
 export const IconoProveedores = (p: P) => (
   <svg {...base} {...p}>
     <path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z" />

@@ -15,6 +15,8 @@ type Props = {
   hoy: string;
   plazos: Plazos;
   feriados: string[];
+  // Muebles en stock que se pueden sumar al pedido (entrega inmediata).
+  stock?: ItemInicial[];
   inicial?: {
     nombre: string;
     telefono: string;
@@ -39,10 +41,13 @@ export type ItemInicial = {
   tapa: string;
   precio: number;
   cantidad: number;
+  // Si sale del stock: qué mueble es y cuántos quedan.
+  stockId?: string;
+  stockQuedan?: number;
 };
 type ItemForm = { key: number; precio: string; cantidad: string; datos?: ItemInicial };
 
-export default function FormPedido({ equipo, yo, hoy, plazos, feriados, inicial }: Props) {
+export default function FormPedido({ equipo, yo, hoy, plazos, feriados, stock = [], inicial }: Props) {
   const [estado, accion, guardando] = useActionState<Estado, FormData>(crearPedido, {});
 
   // ----- Cliente -----
@@ -80,6 +85,20 @@ export default function FormPedido({ equipo, yo, hoy, plazos, feriados, inicial 
   const siguienteKey = useRef((inicial?.items?.length ?? 0) + 2);
   const agregarItem = () => setItems((xs) => [...xs, { key: siguienteKey.current++, precio: '', cantidad: '1' }]);
   const quitarItem = (key: number) => setItems((xs) => (xs.length > 1 ? xs.filter((x) => x.key !== key) : xs));
+  // Suma un mueble del stock: si el único producto está vacío, lo reemplaza.
+  const agregarDeStock = (stockId: string) => {
+    const d = stock.find((s) => s.stockId === stockId);
+    if (!d) return;
+    const vacio = (x: ItemForm) => !x.datos && !x.precio && formRef.current?.querySelectorAll<HTMLInputElement>('input[name="item_producto"]')[0]?.value === '';
+    setItems((xs) => {
+      const nuevo = { key: siguienteKey.current++, precio: String(d.precio || ''), cantidad: '1', datos: d };
+      return xs.length === 1 && vacio(xs[0]) ? [nuevo] : [...xs, nuevo];
+    });
+    setFechaManual('');
+  };
+  const enElPedido = new Set(items.map((x) => x.datos?.stockId).filter(Boolean));
+  const stockLibre = stock.filter((s) => !enElPedido.has(s.stockId));
+  const todoDeStock = items.every((x) => x.datos?.stockId);
   const cambiarItem = (key: number, campo: 'precio' | 'cantidad', valor: string) =>
     setItems((xs) => xs.map((x) => (x.key === key ? { ...x, [campo]: valor } : x)));
 
@@ -121,10 +140,11 @@ export default function FormPedido({ equipo, yo, hoy, plazos, feriados, inicial 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(revisarCromado, [items.length]);
   const regla = reglaDe(cromado, plazos);
+  // Si todo sale del stock, la entrega es inmediata: la fecha límite es la de la venta.
   const fechaSugerida = useMemo(
-    () => calcularFechaLimite(fechaVenta || hoy, regla, new Set(feriados)),
+    () => (todoDeStock ? fechaVenta || hoy : calcularFechaLimite(fechaVenta || hoy, regla, new Set(feriados))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fechaVenta, hoy, regla.dias, feriados],
+    [fechaVenta, hoy, regla.dias, feriados, todoDeStock],
   );
 
   return (
@@ -268,6 +288,13 @@ export default function FormPedido({ equipo, yo, hoy, plazos, feriados, inicial 
         </datalist>
         {items.map((it, i) => (
           <div key={it.key} className="form-bloque" style={i > 0 ? { borderTop: '1px solid var(--line)', paddingTop: 12 } : undefined}>
+            <input type="hidden" name="item_stock" value={it.datos?.stockId ?? ''} />
+            {it.datos?.stockId && (
+              <p className="small" style={{ margin: 0 }}>
+                <span className="chip chip-lista">Sale del stock</span>{' '}
+                <span className="quiet">entrega inmediata · quedan {it.datos.stockQuedan}</span>
+              </p>
+            )}
             {items.length > 1 && (
               <div className="acciones" style={{ justifyContent: 'space-between' }}>
                 <span className="etiqueta">Producto {i + 1}</span>
@@ -316,6 +343,7 @@ export default function FormPedido({ equipo, yo, hoy, plazos, feriados, inicial 
                   type="number"
                   inputMode="numeric"
                   min={1}
+                  max={it.datos?.stockQuedan}
                   value={it.cantidad}
                   onChange={(e) => cambiarItem(it.key, 'cantidad', e.target.value)}
                 />
@@ -340,9 +368,28 @@ export default function FormPedido({ equipo, yo, hoy, plazos, feriados, inicial 
             </details>
           </div>
         ))}
-        <button type="button" className="btn" onClick={agregarItem}>
-          + Agregar otro producto
-        </button>
+        <div className="acciones" style={{ alignItems: 'center' }}>
+          <button type="button" className="btn" onClick={agregarItem}>
+            + Agregar otro producto
+          </button>
+          {stockLibre.length > 0 && (
+            <select
+              aria-label="Agregar un mueble del stock"
+              value=""
+              onChange={(e) => e.target.value && agregarDeStock(e.target.value)}
+              style={{ maxWidth: 320 }}
+            >
+              <option value="">+ Agregar del stock ({stockLibre.length})</option>
+              {stockLibre.map((s) => (
+                <option key={s.stockId} value={s.stockId}>
+                  {[s.producto, s.modelo, s.medidas, s.color].filter(Boolean).join(' · ')}
+                  {s.precio ? ` — ${plata(s.precio)}` : ''}
+                  {` (${s.stockQuedan})`}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </section>
 
       {/* ================= Pago ================= */}
@@ -426,7 +473,9 @@ export default function FormPedido({ equipo, yo, hoy, plazos, feriados, inicial 
             <span className="ayuda">
               {fechaManual && fechaManual !== fechaSugerida
                 ? 'Cambiada a mano'
-                : `${regla.dias} días hábiles desde la venta`}
+                : todoDeStock
+                  ? 'Entrega inmediata (sale del stock)'
+                  : `${regla.dias} días hábiles desde la venta`}
             </span>
           </div>
         </div>

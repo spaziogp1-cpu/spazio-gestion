@@ -97,3 +97,12 @@ export const RESULTADOS_VISITA = [
   { id: 'pensando', nombre: 'Lo está pensando' },
   { id: 'no_interesado', nombre: 'No le interesó' },
 ] as const;
+
+// Stock para entrega inmediata: dónde está el mueble.
+export const UBICACIONES_STOCK = [
+  { id: 'showroom', nombre: 'Showroom' },
+  { id: 'deposito', nombre: 'Depósito' },
+  { id: 'fabrica', nombre: 'Fábrica' },
+  { id: 'cafeteria', nombre: 'Cafetería (comodato)' },
+  { id: 'otro', nombre: 'Otro lugar' },
+] as const;
