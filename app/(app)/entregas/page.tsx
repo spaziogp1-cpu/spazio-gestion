@@ -49,7 +49,8 @@ export default async function EntregasPage({ searchParams }: { searchParams: Pro
     ? await supabase.from('pedidos_resumen').select('id, numero, cliente_nombre, productos, envio, etapa, fecha_limite, saldo').in('id', ids)
     : { data: [] };
   const pedidos = new Map(((peds ?? []) as PedidoDeEntrega[]).map((p) => [p.id, p]));
-  const etapa = param?.valor === 'lista' ? 'Fabricada' : 'Embalada';
+  const valor = param?.valor ?? 'todas';
+  const desde = valor === 'lista' ? 'desde la etapa Fabricada' : valor === 'embalada' ? 'desde la etapa Embalada' : 'en cualquier etapa (señados, en fabricación, fabricados…)';
 
   return (
     <>
@@ -85,7 +86,7 @@ export default async function EntregasPage({ searchParams }: { searchParams: Pro
         {mostrar.length === 0 ? (
           <div className="vacio">
             {vista.id === 'revisar'
-              ? `No hay entregas para revisar. Un pedido entra acá cuando llega a ${etapa} y va por flete, expreso o a coordinar.`
+              ? `No hay entregas para revisar. Entran acá los pedidos ${desde} que van por flete, expreso o a coordinar.`
               : vista.id === 'listas'
                 ? 'No hay entregas listas. Las que están en Revisar pasan acá cuando tienen todos los datos.'
                 : vista.id === 'en-ruta'
@@ -101,7 +102,7 @@ export default async function EntregasPage({ searchParams }: { searchParams: Pro
         )}
       </section>
       <p className="small quiet" style={{ marginTop: 10 }}>
-        Entran los pedidos desde la etapa {etapa} que van por flete, expreso o a coordinar. La etapa se cambia en <Link href="/ajustes#reparto">Ajustes → Reparto</Link>.
+        Entran los pedidos {desde} que van por flete, expreso o a coordinar. La etapa se cambia en <Link href="/ajustes#reparto">Ajustes → Reparto</Link>.
       </p>
     </>
   );

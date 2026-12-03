@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { deposito, type Vehiculo } from '@/lib/entregas/datos-plan';
 import { optimizacionConfigurada } from '@/lib/entregas/google-rutas';
 import type { Entrega } from '@/lib/entregas/tipos';
+import { nombreEtapa } from '@/lib/constantes';
 import { fechaCorta, hoyAR, sumarDiasCorridos } from '@/lib/fechas';
 import { miembroActual } from '@/lib/sesion';
 import { PlanDelDia, type ParadaVista, type RutaVista } from './partes';
@@ -57,8 +58,8 @@ export default async function PlanificarPage({ searchParams }: { searchParams: P
   const { data: es } = ids.size ? await supabase.from('entregas').select('*').in('id', [...ids]) : { data: [] };
   const entregas = new Map(((es ?? []) as Entrega[]).map((e) => [e.id, e]));
   const pedIds = [...new Set([...entregas.values()].map((e) => e.pedido_id))];
-  const { data: ps } = pedIds.length ? await supabase.from('pedidos_resumen').select('id, numero, cliente_nombre, productos').in('id', pedIds) : { data: [] };
-  const pedidos = new Map(((ps ?? []) as { id: string; numero: number; cliente_nombre: string; productos: string }[]).map((p) => [p.id, p]));
+  const { data: ps } = pedIds.length ? await supabase.from('pedidos_resumen').select('id, numero, cliente_nombre, productos, etapa').in('id', pedIds) : { data: [] };
+  const pedidos = new Map(((ps ?? []) as { id: string; numero: number; cliente_nombre: string; productos: string; etapa: string }[]).map((p) => [p.id, p]));
 
   const vista = (entregaId: string): ParadaVista['entrega'] => {
     const e = entregas.get(entregaId);
@@ -67,7 +68,8 @@ export default async function PlanificarPage({ searchParams }: { searchParams: P
       id: entregaId,
       pedidoId: e?.pedido_id ?? '',
       titulo: p ? `#${p.numero} ${p.cliente_nombre}` : 'Entrega',
-      productos: p?.productos ?? '',
+      // Si el pedido todavía no está hecho, se avisa al lado de los productos.
+      productos: [p?.productos, p && ['senado', 'en_fabricacion'].includes(p.etapa) ? `(${nombreEtapa(p.etapa)})` : null].filter(Boolean).join(' '),
       direccion: e ? [e.tipo === 'expreso' && e.expreso_nombre ? `Expreso ${e.expreso_nombre}` : null, e.direccion, e.piso_depto, e.localidad].filter(Boolean).join(', ') : '',
       franja: e?.franja_desde && e.franja_hasta ? `${e.franja_desde.slice(0, 5)} a ${e.franja_hasta.slice(0, 5)}` : '',
       unidades: Number(e?.unidades ?? 0),
