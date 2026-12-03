@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { mapsConfigurado } from '@/lib/entregas/geocodificar';
 import type { Entrega } from '@/lib/entregas/tipos';
 import { hoyAR, sumarDiasCorridos } from '@/lib/fechas';
+import { ubicarPendientes } from '@/lib/entregas/ubicar';
 import { miembroActual } from '@/lib/sesion';
 import { FilaEntrega, type PedidoDeEntrega } from './partes';
 
@@ -19,14 +20,15 @@ export default async function EntregasPage({ searchParams }: { searchParams: Pro
   const { ver } = await searchParams;
   const vista = VISTAS.find((v) => v.id === ver) ?? VISTAS[0];
   const { supabase } = await miembroActual();
+  // Las que tienen dirección y todavía no están en el mapa se ubican solas.
+  await ubicarPendientes(supabase).catch(() => 0);
   const hace30 = sumarDiasCorridos(hoyAR(), -30);
 
-  const [{ data: abiertas, error }, { data: cerradas }, { data: param }] = await Promise.all([
+  const [{ data: abiertas, error }, { data: cerradas }] = await Promise.all([
     supabase.from('entregas').select('*').not('estado', 'in', '(entregada,no_entregada,cancelada)').order('fecha_acordada', { nullsFirst: false }).order('creado_en'),
     vista.id === 'cerradas'
       ? supabase.from('entregas').select('*').in('estado', ['entregada', 'no_entregada', 'cancelada']).gte('cerrada_en', `${hace30}T00:00:00Z`).order('cerrada_en', { ascending: false }).limit(60)
       : Promise.resolve({ data: [] }),
-    supabase.from('parametros').select('valor').eq('clave', 'entregas_etapa_despacho').maybeSingle(),
   ]);
 
   if (error) {
@@ -49,8 +51,6 @@ export default async function EntregasPage({ searchParams }: { searchParams: Pro
     ? await supabase.from('pedidos_resumen').select('id, numero, cliente_nombre, productos, envio, etapa, fecha_limite, saldo').in('id', ids)
     : { data: [] };
   const pedidos = new Map(((peds ?? []) as PedidoDeEntrega[]).map((p) => [p.id, p]));
-  const valor = param?.valor ?? 'todas';
-  const desde = valor === 'lista' ? 'desde la etapa Fabricada' : valor === 'embalada' ? 'desde la etapa Embalada' : 'en cualquier etapa (señados, en fabricación, fabricados…)';
 
   return (
     <>
@@ -58,7 +58,7 @@ export default async function EntregasPage({ searchParams }: { searchParams: Pro
         <div>
           <h1>Entregas</h1>
           <p className="sub">
-            {cuenta(['revisar'])} para revisar · {cuenta(['lista'])} listas para planificar
+            {cuenta(['revisar'])} sin ubicar · {cuenta(['lista'])} listas para planificar
           </p>
         </div>
         <Link href="/entregas/planificar" className="btn btn-primario btn-chico">
@@ -86,9 +86,9 @@ export default async function EntregasPage({ searchParams }: { searchParams: Pro
         {mostrar.length === 0 ? (
           <div className="vacio">
             {vista.id === 'revisar'
-              ? `No hay entregas para revisar. Entran acá los pedidos ${desde} que van por flete, expreso o a coordinar.`
+              ? 'No hay entregas para revisar. Acá quedan las que todavía no se pudieron ubicar en el mapa.'
               : vista.id === 'listas'
-                ? 'No hay entregas listas. Las que están en Revisar pasan acá cuando tienen todos los datos.'
+                ? 'No hay entregas listas. Una entrega pasa acá apenas tiene dirección y está ubicada en el mapa.'
                 : vista.id === 'en-ruta'
                   ? 'No hay entregas en rutas confirmadas. Se arman en Planificar el día.'
                   : 'No hay entregas cerradas en los últimos 30 días.'}
@@ -102,7 +102,7 @@ export default async function EntregasPage({ searchParams }: { searchParams: Pro
         )}
       </section>
       <p className="small quiet" style={{ marginTop: 10 }}>
-        Entran los pedidos {desde} que van por flete, expreso o a coordinar. La etapa se cambia en <Link href="/ajustes#reparto">Ajustes → Reparto</Link>.
+        Entran todos los pedidos activos que tienen dirección, en cualquier etapa y con cualquier forma de envío. Se ubican solos en el mapa.
       </p>
     </>
   );

@@ -7,6 +7,7 @@ import { agregarPedido as agregarAPlanilla, anotarPendiente } from '@/lib/planil
 import { generarRemito } from '@/lib/remitos/servicio';
 import { leerConexion, obtenerOrden, ordenesPagadasDesde } from './api';
 import { pagoMarcadoDespues, pedidoDesdeOrden, type OrdenTN } from './mapeo';
+import { ubicarPendientes } from '@/lib/entregas/ubicar';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Cliente = SupabaseClient<any, any, any>;
@@ -151,6 +152,7 @@ export async function procesarOrden(db: Cliente, ordenId: number, yaLeida?: Orde
       p: { ...datos, fecha_limite, creado_por: encargado?.id ?? null },
     });
     if (error || !pedidoId) throw new Error(error?.message ?? 'No se pudo crear el pedido');
+    await ubicarPendientes(db, { pedidoId: pedidoId as string }).catch(() => {});
 
     await marcar(db, ordenId, 'creado', null, pedidoId);
 

@@ -57,6 +57,7 @@ export function PlanDelDia({
   rutas,
   omitidas,
   sinPlanificar,
+  otras,
   deposito,
   google,
   claveMapa,
@@ -66,6 +67,7 @@ export function PlanDelDia({
   rutas: RutaVista[];
   omitidas: { entrega: ParadaVista['entrega']; motivo: string }[];
   sinPlanificar: ParadaVista['entrega'][];
+  otras: (ParadaVista['entrega'] & { fecha: string | null })[];
   deposito: Punto | null;
   google: boolean;
   claveMapa: string | null;
@@ -175,6 +177,50 @@ export function PlanDelDia({
             ))}
             <p className="small quiet" style={{ marginTop: 8 }}>
               Para pasarlas a otro día, cambiá la fecha acordada en <Link href="/entregas?ver=listas">Entregas</Link>.
+            </p>
+          </div>
+        </section>
+      )}
+
+      {otras.length > 0 && (
+        <section className="card">
+          <div className="card-titulo">
+            <h2>Otras entregas para sumar a este día</h2>
+          </div>
+          <div className="seccion">
+            {otras.map((e) => (
+              <div key={e.id} className="item">
+                <div className="acciones" style={{ justifyContent: 'space-between' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="item-titulo">
+                      <Link href={`/pedidos/${e.pedidoId}`}>{e.titulo}</Link>
+                    </div>
+                    <div className="item-detalle">
+                      {e.productos ? `${e.productos} · ` : ''}
+                      {e.direccion} · carga {unidadesTexto(e.unidades)}
+                    </div>
+                    <div className="xs quiet">{e.fecha ? `Fecha acordada: ${e.fecha.split('-').reverse().slice(0, 2).join('/')}` : 'Sin fecha acordada'}</div>
+                  </div>
+                  <select
+                    aria-label="Sumar a un vehículo"
+                    defaultValue=""
+                    disabled={pendiente}
+                    onChange={(ev) => ev.target.value && correr(() => moverEntrega(fecha, e.id, ev.target.value))}
+                  >
+                    <option value="">Sumar a…</option>
+                    {vehiculos
+                      .filter((v) => !confirmadas.has(v.id))
+                      .map((v) => (
+                        <option key={v.id} value={v.id}>
+                          {v.nombre}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+            ))}
+            <p className="small quiet" style={{ marginTop: 8 }}>
+              Al sumarla a un vehículo, la entrega pasa a este día.
             </p>
           </div>
         </section>

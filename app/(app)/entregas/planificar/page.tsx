@@ -5,6 +5,7 @@ import { optimizacionConfigurada } from '@/lib/entregas/google-rutas';
 import type { Entrega } from '@/lib/entregas/tipos';
 import { nombreEtapa } from '@/lib/constantes';
 import { fechaCorta, hoyAR, sumarDiasCorridos } from '@/lib/fechas';
+import { ubicarPendientes } from '@/lib/entregas/ubicar';
 import { miembroActual } from '@/lib/sesion';
 import { PlanDelDia, type ParadaVista, type RutaVista } from './partes';
 
@@ -20,6 +21,8 @@ export default async function PlanificarPage({ searchParams }: { searchParams: P
   const { fecha: f } = await searchParams;
   const { supabase } = await miembroActual();
   const hoy = hoyAR();
+  // Las que tienen dirección y todavía no están en el mapa se ubican solas.
+  await ubicarPendientes(supabase).catch(() => 0);
 
   const { data: proximas, error } = await supabase.from('entregas').select('fecha_acordada, estado').in('estado', ['lista', 'confirmada', 'en_camino']).gte('fecha_acordada', hoy).lte('fecha_acordada', sumarDiasCorridos(hoy, 30));
   if (error) {
@@ -42,11 +45,14 @@ export default async function PlanificarPage({ searchParams }: { searchParams: P
   const fechas = [...porFecha.keys()].sort();
   const fecha = f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : (fechas.find((x) => porFecha.get(x)!.listas > 0) ?? sumarDiasCorridos(hoy, 1));
 
-  const [{ data: vs }, { data: rs }, { data: om }, { data: listas }, dep] = await Promise.all([
+  const [{ data: vs }, { data: rs }, { data: om }, { data: listas }, { data: todasListas }, { data: enPropuesta }, dep] = await Promise.all([
     supabase.from('vehiculos').select('*').eq('activo', true).order('orden'),
     supabase.from('rutas').select('*, ruta_paradas(*)').eq('fecha', fecha).in('estado', ['propuesta', 'confirmada', 'en_curso', 'terminada']).order('creado_en'),
     supabase.from('rutas_omitidas').select('entrega_id, motivo').eq('fecha', fecha),
     supabase.from('entregas').select('*').eq('estado', 'lista').eq('fecha_acordada', fecha),
+    // Las demás listas (otra fecha o sin fecha): se pueden sumar a este día.
+    supabase.from('entregas').select('*').eq('estado', 'lista').or(`fecha_acordada.is.null,fecha_acordada.neq.${fecha}`).order('fecha_acordada', { nullsFirst: true }).limit(200),
+    supabase.from('ruta_paradas').select('entrega_id, rutas!inner(estado)').eq('rutas.estado', 'propuesta'),
     deposito(supabase),
   ]);
   const vehiculos = (vs ?? []) as Vehiculo[];
@@ -54,7 +60,7 @@ export default async function PlanificarPage({ searchParams }: { searchParams: P
   const rutasDb = (rs ?? []) as RutaFila[];
 
   // Datos de cada entrega que aparece (en rutas, omitidas o listas).
-  const ids = new Set<string>([...rutasDb.flatMap((r) => r.ruta_paradas.map((p) => p.entrega_id)), ...((om ?? []) as { entrega_id: string }[]).map((o) => o.entrega_id), ...((listas ?? []) as Entrega[]).map((e) => e.id)]);
+  const ids = new Set<string>([...rutasDb.flatMap((r) => r.ruta_paradas.map((p) => p.entrega_id)), ...((om ?? []) as { entrega_id: string }[]).map((o) => o.entrega_id), ...((listas ?? []) as Entrega[]).map((e) => e.id), ...((todasListas ?? []) as Entrega[]).map((e) => e.id)]);
   const { data: es } = ids.size ? await supabase.from('entregas').select('*').in('id', [...ids]) : { data: [] };
   const entregas = new Map(((es ?? []) as Entrega[]).map((e) => [e.id, e]));
   const pedIds = [...new Set([...entregas.values()].map((e) => e.pedido_id))];
@@ -99,6 +105,10 @@ export default async function PlanificarPage({ searchParams }: { searchParams: P
   const enRuta = new Set(rutas.flatMap((r) => r.paradas.map((p) => p.entrega.id)));
   const omitidas = ((om ?? []) as { entrega_id: string; motivo: string }[]).filter((o) => !enRuta.has(o.entrega_id)).map((o) => ({ entrega: vista(o.entrega_id), motivo: o.motivo }));
   const sinPlanificar = ((listas ?? []) as Entrega[]).filter((e) => !enRuta.has(e.id) && !omitidas.some((o) => o.entrega.id === e.id)).map((e) => vista(e.id));
+  const propuestasOtroDia = new Set(((enPropuesta ?? []) as { entrega_id: string }[]).map((x) => x.entrega_id));
+  const otras = ((todasListas ?? []) as Entrega[])
+    .filter((e) => !enRuta.has(e.id) && !propuestasOtroDia.has(e.id) && !omitidas.some((o) => o.entrega.id === e.id))
+    .map((e) => ({ ...vista(e.id), fecha: e.fecha_acordada }));
   const dia = diaSemana(fecha);
 
   return (
@@ -136,6 +146,7 @@ export default async function PlanificarPage({ searchParams }: { searchParams: P
         rutas={rutas}
         omitidas={omitidas}
         sinPlanificar={sinPlanificar}
+        otras={otras}
         deposito={dep}
         google={optimizacionConfigurada()}
         claveMapa={process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? null}

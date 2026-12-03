@@ -11,6 +11,7 @@ import { pedidoLlevaCromado, reglaDe } from '@/lib/plazos';
 import { miembroActual } from '@/lib/sesion';
 import { vincularPresupuesto } from '@/lib/cotizador/a-pedido';
 import { generarRemito } from '@/lib/remitos/servicio';
+import { ubicarPendientes } from '@/lib/entregas/ubicar';
 import { actualizarPedido as actualizarEnPlanilla, agregarPedido as agregarAPlanilla, anotarPendiente } from '@/lib/planilla/sync';
 
 export type Estado = { error?: string; ok?: string };
@@ -147,7 +148,11 @@ export async function crearPedido(_prev: Estado, fd: FormData): Promise<Estado> 
   // El remito se arma y se sube a Drive después de responder.
   after(() => generarRemito(id).then((r) => !r.ok && console.error('remito', r.error), (e) => console.error('remito', e)));
 
+  // Si tiene dirección, la entrega queda ubicada en el mapa.
+  await ubicarPendientes(supabase, { pedidoId: id as string }).catch((e) => console.error('ubicar entrega', e));
+
   revalidatePath('/pedidos');
+  revalidatePath('/entregas');
   redirect(`/pedidos/${id}?nuevo=1`);
 }
 
@@ -196,8 +201,11 @@ export async function actualizarPedido(pedidoId: string, _prev: Estado, fd: Form
     .eq('id', pedidoId);
   if (error) return { error: `No se pudo guardar: ${error.message}` };
   after(() => actualizarEnPlanilla(supabase, pedidoId));
+  // Si se cargó o cambió la dirección, la entrega queda ubicada en el mapa.
+  await ubicarPendientes(supabase, { pedidoId }).catch((e) => console.error('ubicar entrega', e));
   revalidatePath(`/pedidos/${pedidoId}`);
   revalidatePath('/pedidos');
+  revalidatePath('/entregas');
   return { ok: 'Cambios guardados' };
 }
 

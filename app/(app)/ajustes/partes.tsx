@@ -523,23 +523,8 @@ export function FormReparto({ valores, editable }: { valores: Record<string, str
   };
   const unidades = json('entregas_unidades');
   const tiempos = json('entregas_tiempos');
-  const etapa = valores.entregas_etapa_despacho ?? 'todas';
   return (
     <form onSubmit={enviar(accion)} className="form-bloque">
-      <div className="campo">
-        <span className="etiqueta">Un pedido entra a Entregas</span>
-        <div className="acciones" style={{ gap: 14 }}>
-          {[
-            ['todas', 'En cualquier etapa'],
-            ['lista', 'Desde Fabricada'],
-            ['embalada', 'Desde Embalada'],
-          ].map(([v, n]) => (
-            <label key={v} className="small" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-              <input type="radio" name="entregas_etapa_despacho" value={v} defaultChecked={etapa === v} disabled={!editable} /> {n}
-            </label>
-          ))}
-        </div>
-      </div>
       <div className="campo">
         <label htmlFor="rep-dep">
           Depósito <span className="quiet">{valores.deposito_lat ? `(ubicado: ${Number(valores.deposito_lat).toFixed(4)}, ${Number(valores.deposito_lng).toFixed(4)})` : '(sin ubicar todavía)'}</span>

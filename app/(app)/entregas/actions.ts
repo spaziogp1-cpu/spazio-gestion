@@ -1,8 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { geocodificar, mapsConfigurado } from '@/lib/entregas/geocodificar';
-import { direccionCompleta, leerCoordenadas, type Entrega } from '@/lib/entregas/tipos';
+import { mapsConfigurado } from '@/lib/entregas/geocodificar';
+import { leerCoordenadas, type Entrega } from '@/lib/entregas/tipos';
+import { ubicar, ubicarPendientes } from '@/lib/entregas/ubicar';
 import { texto } from '@/lib/formato';
 import { miembroActual } from '@/lib/sesion';
 
@@ -30,24 +31,6 @@ function refrescar(pedidoId?: string) {
 
 async function evento(supabase: Awaited<ReturnType<typeof miembroActual>>['supabase'], entregaId: string, porId: string, tipo: string, detalle: string) {
   await supabase.from('entrega_eventos').insert({ entrega_id: entregaId, tipo, detalle, por_id: porId });
-}
-
-/** Busca la dirección en Google y guarda la ubicación. */
-async function ubicar(supabase: Awaited<ReturnType<typeof miembroActual>>['supabase'], e: Pick<Entrega, 'id' | 'direccion' | 'localidad' | 'codigo_postal'>, porId: string) {
-  if (!e.direccion) return { error: 'Primero cargá la dirección.' };
-  const r = await geocodificar(direccionCompleta(e));
-  if (!r.ok) {
-    if (r.noEncontrada) await supabase.from('entregas').update({ precision: 'no_encontrada' }).eq('id', e.id);
-    return { error: r.error };
-  }
-  const u = r.ubicacion;
-  const { error } = await supabase
-    .from('entregas')
-    .update({ lat: u.lat, lng: u.lng, place_id: u.placeId, direccion_google: u.direccionGoogle, precision: u.precision, ubicacion_confirmada: false })
-    .eq('id', e.id);
-  if (error) return { error: 'No se pudo guardar la ubicación.' };
-  await evento(supabase, e.id, porId, 'ubicada', `Ubicada por Google (${u.precision}): ${u.direccionGoogle}`);
-  return { ok: u.precision === 'exacta' ? 'Ubicada en el mapa.' : 'Ubicada, pero de forma aproximada: revisala en el mapa y confirmala.' };
 }
 
 export async function guardarEntrega(id: string, _prev: EstadoEntregaForm, fd: FormData): Promise<EstadoEntregaForm> {
@@ -140,12 +123,13 @@ export async function sacarEntrega(id: string, motivo: string): Promise<EstadoEn
   return { ok: 'Sacada de la lista.' };
 }
 
-/** Vuelve a crear la entrega de un pedido que está en la etapa de despacho (por ejemplo, después de sacarla por error). */
+/** Vuelve a crear la entrega de un pedido (por ejemplo, después de sacarla por error). */
 export async function crearEntrega(pedidoId: string): Promise<EstadoEntregaForm> {
   const { supabase } = await miembroActual();
   const { data, error } = await supabase.rpc('entrega_crear', { p_pedido: pedidoId });
   if (error) return { error: error.message };
-  if (!data) return { error: 'Este pedido no corresponde a Entregas (revisá la etapa y la forma de envío) o ya tiene una abierta.' };
+  if (!data) return { error: 'Este pedido no tiene dirección (cargala en el pedido o en el cliente) o ya tiene una entrega abierta.' };
+  await ubicarPendientes(supabase, { pedidoId }).catch(() => {});
   refrescar(pedidoId);
   return { ok: 'Entrega creada.' };
 }

@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { ubicarPendientes } from '@/lib/entregas/ubicar';
 import { texto } from '@/lib/formato';
 import { miembroActual } from '@/lib/sesion';
 
@@ -24,6 +25,9 @@ export async function actualizarCliente(id: string, _prev: EstadoCliente, fd: Fo
     })
     .eq('id', id);
   if (error) return { error: 'No se pudo guardar.' };
+  // Si cambió la dirección, las entregas de sus pedidos quedan ubicadas en el mapa.
+  await ubicarPendientes(supabase, { clienteId: id }).catch(() => {});
+  revalidatePath('/entregas');
   revalidatePath(`/clientes/${id}`);
   revalidatePath('/pedidos');
   return { ok: 'Datos guardados' };

@@ -143,6 +143,16 @@ export async function moverEntrega(fecha: string, entregaId: string, destinoVehi
       await recalcularRuta(supabase, actual.ruta_id, ((resto ?? []) as { entrega_id: string }[]).map((x) => x.entrega_id).filter((x) => x !== entregaId));
     }
     if (destinoVehiculo) {
+      // Si venía de otro día (o sin fecha), pasa a este día.
+      const { data: ent } = await supabase.from('entregas').select('fecha_acordada').eq('id', entregaId).maybeSingle();
+      const cambiaDia = ent && ent.fecha_acordada !== fecha;
+      const { data: antes } = cambiaDia ? await supabase.from('rutas').select('id, desactualizada').eq('fecha', fecha).eq('estado', 'propuesta') : { data: [] };
+      if (cambiaDia) {
+        await supabase.from('entregas').update({ fecha_acordada: fecha }).eq('id', entregaId).eq('estado', 'lista');
+        // Ese cambio no debe marcar como desactualizadas las propuestas del día que estaban al día.
+        const alDia = ((antes ?? []) as { id: string; desactualizada: boolean }[]).filter((r) => !r.desactualizada).map((r) => r.id);
+        if (alDia.length) await supabase.from('rutas').update({ desactualizada: false }).in('id', alDia);
+      }
       let { data: destino } = await supabase.from('rutas').select('id').eq('fecha', fecha).eq('vehiculo_id', destinoVehiculo).eq('estado', 'propuesta').maybeSingle();
       if (!destino) {
         const { data: v } = await supabase.from('vehiculos').select('*').eq('id', destinoVehiculo).single();
