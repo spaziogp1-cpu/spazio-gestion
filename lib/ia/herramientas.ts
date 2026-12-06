@@ -1,8 +1,13 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ENVIOS, ETAPAS, nombreEtapa } from '@/lib/constantes';
-import { hoyAR, sumarDiasCorridos } from '@/lib/fechas';
-import { actualizarPedido as actualizarEnPlanilla } from '@/lib/planilla/sync';
+import { after } from 'next/server';
+import { CANALES, ENVIOS, ETAPAS, FORMAS_PAGO, TIPOS_VENTA, nombreEtapa } from '@/lib/constantes';
+import { calcularFechaLimite, hoyAR, sumarDiasCorridos } from '@/lib/fechas';
+import { leerReglaPlazo } from '@/lib/parametros';
+import { pedidoLlevaCromado, reglaDe } from '@/lib/plazos';
+import { generarRemito } from '@/lib/remitos/servicio';
+import { ubicarPendientes } from '@/lib/entregas/ubicar';
+import { actualizarPedido as actualizarEnPlanilla, agregarPedido as agregarAPlanilla, anotarPendiente } from '@/lib/planilla/sync';
 import { armarResumen } from '@/lib/resumen';
 import { HERRAMIENTAS_COTIZADOR } from './cotizador';
 import { ErrorUsuario } from './errores';
@@ -316,6 +321,152 @@ export const HERRAMIENTAS: Herramienta[] = [
       if (error) throw new Error(error.message);
       if (!data?.length) throw new ErrorUsuario('No se encontró esa tarea');
       return { ok: true, tarea: data[0].titulo };
+    },
+  },
+  {
+    name: 'crear_pedido',
+    title: 'Crear pedido',
+    description:
+      'Carga una venta nueva, igual que el formulario "Nuevo pedido" de la app: queda en etapa Señado, con la fecha límite calculada (20-25 días hábiles, o 30-35 si lleva estructura cromada), la fila en la planilla, el remito y la entrega ubicada en el mapa. ' +
+      'Si el cliente ya existe (mismo email o teléfono) se usa ese. ANTES de llamarla, mostrale a la persona el resumen del pedido (cliente, productos, total, seña, envío) y esperá que confirme. ' +
+      `Canales: ${CANALES.map((c) => c.id).join(', ')}. Envío: ${ENVIOS.map((e) => e.id).join(', ')}. Formas de pago: ${FORMAS_PAGO.join(', ')}. Tipo de venta: ${TIPOS_VENTA.map((t) => t.id).join(', ')}. ` +
+      'Si la seña ya se cobró, pasala en "sena" (queda registrada como pago con la forma de pago). Para un pedido que sale del stock, cargalo desde la app.',
+    soloLectura: false,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cliente_nombre: { type: 'string' },
+        cliente_telefono: { type: 'string' },
+        cliente_email: { type: 'string' },
+        cliente_dni: { type: 'string', description: 'DNI o CUIT' },
+        cliente_direccion: { type: 'string', description: 'Calle y número' },
+        cliente_localidad: { type: 'string', description: 'Barrio o localidad, ej. Palermo, CABA' },
+        cliente_cp: { type: 'string', description: 'Código postal' },
+        canal: { type: 'string', enum: CANALES.map((c) => c.id), description: 'Por dónde entró la venta' },
+        vendedor: { type: 'string', description: 'Nombre de quien vendió; vacío = quien usa la conexión' },
+        tipo_venta: { type: 'string', enum: TIPOS_VENTA.map((t) => t.id) },
+        fecha_venta: { type: 'string', description: 'AAAA-MM-DD, por defecto hoy' },
+        productos: {
+          type: 'array',
+          description: 'Uno por mueble distinto',
+          items: {
+            type: 'object',
+            properties: {
+              producto: { type: 'string', description: 'mesa ratona, mesa alta, mesa auxiliar, mesa de luz, escritorio, espejos, sillas, taburete…' },
+              modelo: { type: 'string' },
+              color: { type: 'string', description: 'Color del vidrio' },
+              medidas: { type: 'string', description: 'Ej. 120x60x40' },
+              material: { type: 'string', description: 'Espesor del vidrio: 10mm, 4+4, 5+5…' },
+              tapa: { type: 'string' },
+              puntas: { type: 'string' },
+              cantidad: { type: 'number' },
+              precio: { type: 'number', description: 'Precio unitario en pesos' },
+            },
+          },
+        },
+        total: { type: 'number', description: 'Total de los productos en pesos, sin envío. Si no está, se suma de los precios.' },
+        sena: { type: 'number', description: 'Lo que ya pagó el cliente' },
+        forma_pago: { type: 'string', enum: [...FORMAS_PAGO] },
+        envio: { type: 'string', enum: ENVIOS.map((e) => e.id) },
+        precio_envio_cliente: { type: 'number', description: 'Lo que se le cobra al cliente por el envío' },
+        direccion_entrega: { type: 'string', description: 'Solo si es distinta de la dirección del cliente' },
+        lleva_cromado: { type: 'boolean', description: 'Marcar si lleva estructura cromada y el producto no lo dice' },
+        observaciones: { type: 'string' },
+      },
+      required: ['cliente_nombre', 'canal', 'productos'],
+    },
+    async ejecutar({ db, yo }, a) {
+      const nombre = str(a.cliente_nombre);
+      if (!nombre) throw new ErrorUsuario('Falta el nombre del cliente');
+      const canal = str(a.canal);
+      if (!CANALES.some((c) => c.id === canal)) throw new ErrorUsuario(`Canal inválido. Opciones: ${CANALES.map((c) => c.id).join(', ')}`);
+
+      const lista = Array.isArray(a.productos) ? (a.productos as Record<string, unknown>[]) : [];
+      const items = lista
+        .map((it) => ({
+          producto: str(it.producto),
+          modelo: str(it.modelo),
+          color: str(it.color),
+          puntas: str(it.puntas),
+          tapa: str(it.tapa),
+          material: str(it.material),
+          medidas: str(it.medidas),
+          cantidad: Math.max(1, Math.round(num(it.cantidad) ?? 1)),
+          precio: num(it.precio),
+        }))
+        .filter((it) => it.producto || it.modelo || it.medidas);
+      if (items.length === 0) throw new ErrorUsuario('Cargá al menos un producto');
+      for (const it of items) if (!it.producto) it.producto = 'mesa';
+
+      const fechaVenta = a.fecha_venta ? fechaOk(a.fecha_venta, 'fecha_venta') : hoyAR();
+      let observaciones = str(a.observaciones);
+      if (a.lleva_cromado === true && !pedidoLlevaCromado(items, observaciones)) {
+        observaciones = observaciones ? `${observaciones}\nLleva estructura cromada` : 'Lleva estructura cromada';
+      }
+      const { plazos, feriados } = await leerReglaPlazo(db as never);
+      const fechaLimite = calcularFechaLimite(fechaVenta, reglaDe(pedidoLlevaCromado(items, observaciones), plazos), new Set(feriados));
+
+      const sumaItems = items.reduce((s, it) => s + (it.precio ?? 0) * it.cantidad, 0);
+      const total = (num(a.total) ?? 0) > 0 ? (num(a.total) as number) : sumaItems;
+      const sena = Math.max(0, num(a.sena) ?? 0);
+      const envioCliente = Math.max(0, num(a.precio_envio_cliente) ?? 0);
+      if (total > 0 && sena > total + envioCliente) throw new ErrorUsuario('La seña es mayor que el total');
+      const formaPago = str(a.forma_pago);
+      const envio = ENVIOS.some((e) => e.id === a.envio) ? String(a.envio) : 'coordinar';
+      const tipoVenta = TIPOS_VENTA.some((t) => t.id === a.tipo_venta) ? String(a.tipo_venta) : 'minorista';
+      const responsableId = (await miembroPorNombre(db, str(a.vendedor), yo)) ?? yo.id;
+
+      // Por si la misma venta se manda dos veces seguidas.
+      const { data: repetido } = await db
+        .from('pedidos_resumen')
+        .select('numero')
+        .eq('fecha_venta', fechaVenta)
+        .eq('total', total)
+        .ilike('cliente_nombre', nombre.replace(/[%_\\]/g, (c) => `\\${c}`))
+        .neq('etapa', 'cancelado')
+        .limit(1)
+        .maybeSingle();
+      if (repetido) throw new ErrorUsuario(`Ya hay un pedido igual cargado hoy: #${repetido.numero}. Si es otra venta, cambiá algún dato o cargalo desde la app.`);
+
+      const { data: id, error } = await db.rpc('crear_pedido_externo', {
+        p: {
+          cliente: {
+            nombre,
+            telefono: str(a.cliente_telefono),
+            email: str(a.cliente_email),
+            dni: str(a.cliente_dni),
+            direccion: str(a.cliente_direccion),
+            localidad: str(a.cliente_localidad),
+            codigo_postal: str(a.cliente_cp),
+          },
+          tipo_venta: tipoVenta,
+          canal,
+          responsable_id: responsableId,
+          fecha_venta: fechaVenta,
+          fecha_limite: fechaLimite,
+          envio,
+          direccion_entrega: str(a.direccion_entrega),
+          forma_pago: formaPago,
+          total,
+          sena,
+          precio_envio_cliente: envioCliente,
+          observaciones,
+          nota_pago: 'Cargado por el asistente de IA',
+          creado_por: yo.id,
+          items,
+        },
+      });
+      if (error || !id) throw new Error(`No se pudo guardar el pedido: ${error?.message ?? 'error desconocido'}`);
+      const pedidoId = id as string;
+
+      await anotarPendiente(db, pedidoId).catch(() => {});
+      await ubicarPendientes(db, { pedidoId }).catch((e) => console.error('ubicar entrega ia', e));
+      // Planilla y remito, después de responder.
+      after(() => agregarAPlanilla(db, pedidoId).catch((e) => console.error('planilla ia', e)));
+      after(() => generarRemito(pedidoId, { quien: `${yo.email}#ia` }).then((r) => !r.ok && console.error('remito ia', r.error), (e) => console.error('remito ia', e)));
+
+      const { data: nuevo } = await db.from('pedidos_resumen').select('*').eq('id', pedidoId).single();
+      return { ok: true, ...(nuevo ? resumenPedido(nuevo) : {}), link: `https://spazio-gestion.vercel.app/pedidos/${pedidoId}` };
     },
   },
   {
