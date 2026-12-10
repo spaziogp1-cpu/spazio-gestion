@@ -9,8 +9,9 @@ import { guardarPresupuesto, precioItem } from './actions';
 type Catalogo = { productos: ProductoVenta[]; etiquetas: Record<string, Record<string, string>>; muestras: Record<string, string> };
 // Campos de texto de una pieza, y el vidrio (color, espesor, forma) si se cambió en el desglose.
 // "quitada": vidrio de la receta eliminado del presupuesto con «Eliminar vidrio».
-type CampoPieza = { cantidad?: string; ancho?: string; largo?: string; color?: string; espesor?: string; forma?: boolean; quitada?: boolean };
-type PiezaGuardada = { cantidad?: number; ancho?: number; largo?: number; color?: string; espesor?: string; forma?: boolean; quitada?: boolean };
+// "metros": metros lineales a mano en una línea por metro (pegado UV); vacío = el cálculo automático.
+type CampoPieza = { cantidad?: string; ancho?: string; largo?: string; color?: string; espesor?: string; forma?: boolean; quitada?: boolean; metros?: string };
+type PiezaGuardada = { cantidad?: number; ancho?: number; largo?: number; color?: string; espesor?: string; forma?: boolean; quitada?: boolean; metros?: number };
 type CampoExtra = { id: string; nombre: string; como: string; cantidad: string; ancho: string; largo: string; forma: boolean; color?: string; espesor?: string };
 type ClienteSel = { id: string | null; nombre: string; telefono: string | null };
 type Item = {
@@ -57,7 +58,7 @@ function piezasNumeros(p: Record<string, CampoPieza>) {
   const out: Record<string, PiezaGuardada> = {};
   for (const [id, c] of Object.entries(p)) {
     const x: PiezaGuardada = {};
-    for (const k of ['cantidad', 'ancho', 'largo'] as const) {
+    for (const k of ['cantidad', 'ancho', 'largo', 'metros'] as const) {
       const t = (c[k] ?? '').trim().replace(',', '.');
       if (t !== '' && Number.isFinite(Number(t))) x[k] = Number(t);
     }
@@ -738,7 +739,7 @@ function Desglose({
 }) {
   // Lo elegido a mano manda sobre lo último calculado (que puede venir atrasado mientras recalcula).
   const quitada = (l: LineaCosto) => (item.piezas[l.id] ? item.piezas[l.id].quitada === true : l.pieza?.quitada === true);
-  const cambiadas = lineas.filter((l) => l.pieza?.original || (l.pieza && quitada(l))).length + item.extras.length;
+  const cambiadas = lineas.filter((l) => l.pieza?.original || (l.pieza && quitada(l)) || l.lineal?.automatico != null).length + item.extras.length;
   const todas = lineas.filter((l) => !l.id.startsWith('extra_'));
   const propias = todas.filter((l) => !(l.pieza && quitada(l)));
   const eliminadas = todas.filter((l) => l.pieza && quitada(l));
@@ -812,6 +813,9 @@ function Desglose({
       Eliminar vidrio
     </button>
   );
+  // Metros lineales (pegado UV): lo escrito, o lo calculado.
+  const metrosDe = (l: LineaCosto) => item.piezas[l.id]?.metros ?? String(l.lineal?.metros ?? '').replace('.', ',');
+  const cambiarMetros = (id: string, v: string) => onCambiar({ piezas: { ...item.piezas, [id]: { metros: v } } });
   const restablecer = (id: string) => {
     const resto = { ...item.piezas };
     delete resto[id];
@@ -822,13 +826,13 @@ function Desglose({
       <summary className="small">
         <strong>Desglose</strong>{' '}
         <span className="quiet">
-          · {cambiadas ? `${cambiadas} ${cambiadas === 1 ? 'cambio' : 'cambios'} · ` : ''}cambiá medidas, color, espesor y forma de cada vidrio, o agregá vidrios
+          · {cambiadas ? `${cambiadas} ${cambiadas === 1 ? 'cambio' : 'cambios'} · ` : ''}cambiá medidas, color, espesor y forma de cada vidrio, el pegado UV, o agregá vidrios
         </span>
       </summary>
       <table className="tabla probador-tabla presu-desglose-tabla">
         <tbody>
           {propias.map((l) => (
-            <tr key={l.id} className={l.pieza?.original ? 'presu-pieza-cambiada' : undefined}>
+            <tr key={l.id} className={l.pieza?.original || l.lineal?.automatico != null ? 'presu-pieza-cambiada' : undefined}>
               <td>
                 {l.nombre}
                 {l.pieza && (
@@ -853,7 +857,21 @@ function Desglose({
                     </button>
                   </div>
                 )}
-                {!l.pieza?.original && item.piezas[l.id] && (
+                {l.lineal && (
+                  <div className="presu-pieza">
+                    <input aria-label={`${l.nombre}: metros lineales`} inputMode="decimal" placeholder={String(l.lineal.metros).replace(".", ",")} value={metrosDe(l)} onChange={(e) => cambiarMetros(l.id, e.target.value)} />
+                    <span className="quiet">m</span>
+                  </div>
+                )}
+                {l.lineal && (l.lineal.automatico != null || item.piezas[l.id]?.metros != null) && (
+                  <div className="xs quiet">
+                    {l.lineal.automatico != null ? `Automático: ${String(l.lineal.automatico).replace('.', ',')} m · ` : ''}
+                    <button type="button" className="link-boton" onClick={() => restablecer(l.id)}>
+                      volver al automático
+                    </button>
+                  </div>
+                )}
+                {!l.pieza?.original && !l.lineal && item.piezas[l.id] && (
                   <div className="xs">
                     <button type="button" className="link-boton" onClick={() => restablecer(l.id)}>
                       volver a la receta

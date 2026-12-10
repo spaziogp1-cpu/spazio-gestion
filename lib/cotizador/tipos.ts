@@ -106,6 +106,11 @@ export type AjustePieza = {
   forma?: boolean;
   /** Vidrio eliminado del presupuesto ("Eliminar vidrio" en el desglose): cuenta como cantidad 0. */
   quitada?: boolean;
+  /**
+   * Líneas por metro lineal (ej. pegado UV): metros puestos a mano en lugar de los que calcula la receta
+   * (en total para la línea, antes del mínimo por mesa). Si falta, se usa el cálculo automático.
+   */
+  metros?: number;
 };
 export type AjustesPiezas = Record<string, AjustePieza>;
 /** Vidrio agregado a mano en un presupuesto: del mismo vidrio que la pieza "como" de la receta. */
@@ -156,7 +161,7 @@ export type LineaResultado = {
   /** Piezas de vidrio: el color, espesor y forma con que se calculó. */
   vidrio?: VidrioPieza;
   /** Si la pieza se cambió a mano: lo que daba la receta. */
-  original?: { cantidad: number; ancho?: number; largo?: number; vidrio?: VidrioPieza };
+  original?: { cantidad: number; ancho?: number; largo?: number; vidrio?: VidrioPieza; metros?: number };
   /** Pieza eliminada a mano en el presupuesto (no se cobra ni se pide). */
   quitada?: boolean;
 };

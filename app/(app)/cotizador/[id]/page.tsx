@@ -41,7 +41,7 @@ type Calculo = {
       ancho?: number;
       largo?: number;
       vidrio?: { color: string; espesor: string; forma: boolean };
-      original?: { cantidad: number; ancho?: number; largo?: number; vidrio?: { color: string; espesor: string; forma: boolean } };
+      original?: { cantidad: number; ancho?: number; largo?: number; vidrio?: { color: string; espesor: string; forma: boolean }; metros?: number };
       quitada?: boolean;
     }[];
   };
@@ -159,7 +159,15 @@ export default async function PresupuestoPage({ params }: { params: Promise<{ id
                                       Agregado a mano
                                     </div>
                                   )}
-                                  {l.original && (
+                                  {l.unidad === 'ml' && (
+                                    <span className="quiet"> · {String(Math.round(l.medida * 100) / 100).replace('.', ',')} m</span>
+                                  )}
+                                  {l.original?.metros != null && (
+                                    <div className="xs" style={{ color: 'var(--accent)' }}>
+                                      Cambiado a mano (automático: {String(l.original.metros).replace('.', ',')} m)
+                                    </div>
+                                  )}
+                                  {l.original && l.original.metros == null && (
                                     <div className="xs" style={{ color: 'var(--accent)' }}>
                                       Cambiada a mano (receta: {l.original.cantidad} × {Math.round((l.original.ancho ?? 0) * 10) / 10} × {Math.round((l.original.largo ?? 0) * 10) / 10}
                                       {l.original.vidrio &&

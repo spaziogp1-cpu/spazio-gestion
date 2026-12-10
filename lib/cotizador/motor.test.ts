@@ -546,3 +546,24 @@ test('se puede eliminar el primer vidrio (tapa) y queda el segundo', () => {
   assert.equal(bases.costo, 0.24 * 73500);
   assert.equal(r.lineas.find((l) => l.id === 'ajuste')!.costo, Math.round(0.24 * 73500 * 0.2 * 100) / 100);
 });
+
+test('pegado UV: se calcula solo y se puede cambiar a mano', () => {
+  const valores = { L: 140, P: 60, H: 35, color: 'bronce' };
+  // Automático: 2 × 0,6 m = 1,2 m.
+  const auto = cotizar({ receta: luna, catalogo, valores, margen: 0.45 });
+  assert.equal(auto.lineas.find((l) => l.id === 'uv')?.medidaReal, 1.2);
+  // A mano: 2,5 m en total para la línea.
+  const r = cotizar({ receta: luna, catalogo, valores, margen: 0.45, piezas: { uv: { metros: 2.5 } } });
+  assert.equal(r.ok, true, JSON.stringify(r.avisos));
+  const uv = r.lineas.find((l) => l.id === 'uv')!;
+  assert.equal(uv.medidaReal, 2.5);
+  assert.equal(uv.costo, 53750); // 2,5 m × 21.500
+  assert.deepEqual(uv.original, { cantidad: 2, metros: 1.2 });
+  assert.equal(r.costoUnitario, 198772.8 - 25800 + 53750);
+  // El mínimo de 1 m por mesa sigue valiendo.
+  const poco = cotizar({ receta: luna, catalogo, valores, margen: 0.45, piezas: { uv: { metros: 0.3 } } });
+  assert.equal(poco.lineas.find((l) => l.id === 'uv')?.medida, 1);
+  // Lo mismo que el automático no cuenta como cambio.
+  const igual = cotizar({ receta: luna, catalogo, valores, margen: 0.45, piezas: { uv: { metros: 1.2 } } });
+  assert.equal(igual.lineas.find((l) => l.id === 'uv')?.original, undefined);
+});

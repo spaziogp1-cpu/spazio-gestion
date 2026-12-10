@@ -161,7 +161,7 @@ export function conFormaPorPieza(receta: Receta, piezas: AjustesPiezas): Receta 
   return { ...receta, lineas };
 }
 
-export const VERSION_MOTOR = 'motor-3'; // motor-2: piezas cambiadas a mano · motor-3: color, espesor y forma por pieza
+export const VERSION_MOTOR = 'motor-4'; // motor-2: piezas cambiadas a mano · motor-3: color, espesor y forma por pieza · motor-4: metros lineales (pegado UV) a mano
 
 /** Distancia (en la unidad de la referencia, ej. cm) a partir de la cual una estimación es poco confiable. */
 const ESTIMACION_LEJANA = 30;
@@ -439,6 +439,13 @@ function calcularLinea(l: Linea, cat: Catalogo, e: Estado): LineaResultado | nul
         metros = (2 * (r.ancho + r.largo)) / 100;
       } else throw new ErrorFormula('Faltan los metros lineales');
       if (metros < 0) throw new ErrorFormula('Los metros no pueden ser negativos');
+      // Metros puestos a mano en el desglose (ej. pegado UV): pisan el total que calcula la receta.
+      const aMano = e.piezas[l.id]?.metros;
+      if (aMano != null && aMano >= 0 && cantidad > 0) {
+        const auto = redondear2(metros * cantidad);
+        if (Math.abs(aMano - auto) > 1e-6) r.original = { cantidad, metros: auto };
+        metros = aMano / cantidad;
+      }
       const min = minimoDe(ins, tarifa, 'pieza');
       const cobrado = Math.max(metros, min);
       r.medidaReal = metros * cantidad;

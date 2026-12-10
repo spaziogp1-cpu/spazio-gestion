@@ -92,14 +92,22 @@ export type CalculoItem = {
   detalle: string;
 };
 
-/** Deja solo cambios válidos sobre piezas por m² de la receta: cantidad entera 0 a 50, medidas de 1 a 600 cm. */
+/** Deja solo cambios válidos sobre piezas por m² de la receta (cantidad entera 0 a 50, medidas de 1 a 600 cm) y metros a mano de las líneas por metro lineal. */
 export function limpiarPiezas(receta: Receta, piezas: unknown): AjustesPiezas {
   const out: AjustesPiezas = {};
   if (!piezas || typeof piezas !== 'object') return out;
   const m2 = new Set(receta.lineas.filter((l) => l.regla === 'm2').map((l) => l.id));
+  const ml = new Set(receta.lineas.filter((l) => l.regla === 'ml').map((l) => l.id));
   for (const [id, v] of Object.entries(piezas as Record<string, unknown>)) {
-    if (!m2.has(id) || !v || typeof v !== 'object') continue;
+    if (!v || typeof v !== 'object') continue;
     const a = v as Record<string, unknown>;
+    // Líneas por metro lineal (pegado UV): solo los metros a mano, de 0 a 100 m.
+    if (ml.has(id)) {
+      const n = Number(String(a.metros ?? '').replace(',', '.'));
+      if (a.metros != null && a.metros !== '' && Number.isFinite(n) && n >= 0 && n <= 100) out[id] = { metros: Math.round(n * 100) / 100 };
+      continue;
+    }
+    if (!m2.has(id)) continue;
     const ok: AjustePieza = {};
     const cant = Number(a.cantidad);
     if (a.cantidad != null && a.cantidad !== '' && Number.isInteger(cant) && cant >= 0 && cant <= 50) ok.cantidad = cant;
@@ -327,6 +335,8 @@ export type ResultadoVenta = {
         /** Entrada del formulario que da la cantidad (al eliminar la pieza pasa a 0). */
         cantidadDe?: string;
       };
+      /** Líneas por metro lineal (pegado UV): metros usados y, si se cambiaron a mano, los automáticos. */
+      lineal?: { metros: number; automatico?: number };
     }[];
   };
 };
@@ -372,6 +382,7 @@ export function paraVenta(c: CalculoItem, verCostos: boolean): ResultadoVenta {
                 ...(entradaDeCantidad(c.receta, l.id) ? { cantidadDe: entradaDeCantidad(c.receta, l.id) } : {}),
               }
             : undefined,
+        lineal: l.regla === 'ml' && l.unidad === 'ml' ? { metros: Math.round(l.medidaReal * 100) / 100, ...(l.original?.metros != null ? { automatico: l.original.metros } : {}) } : undefined,
       })),
     },
   };
