@@ -45,6 +45,7 @@ Stack: Next.js + Supabase + Vercel. La especificación completa está en el docu
 23. `supabase/migrations/0029_stock.sql` — stock para entrega inmediata: muebles hechos con foto, cantidad y precio; al venderlos se descuentan y el pedido arranca como «Fabricada»
 24. `supabase/migrations/0030_entregas_cualquier_etapa.sql` — entregas: cualquier pedido activo (señado, en fabricación, fabricado…) se puede planificar; al confirmar la ruta, el que no está hecho conserva su etapa
 25. `supabase/migrations/0031_entregas_sin_filtros.sql` — entregas sin filtros: todo pedido activo con dirección entra (cualquier etapa y forma de envío) y queda lista apenas está ubicada en el mapa, que se hace sola
+26. `supabase/migrations/0032_gift_card_6_meses.sql` — gift cards: vencen a los 6 meses (antes 3); las ya emitidas no cambian
 
 ## Variables en Vercel (Settings → Environment Variables)
 
@@ -186,5 +187,5 @@ Circuito: el cliente pide la tarjeta → aviso al equipo → desde **Gift cards*
 transferir por WhatsApp → cuando la transferencia está acreditada en el home banking, un admin la confirma y se
 emite el código `SPZ-XXXX-XXXX` (se ve una sola vez; se guarda cifrado). Si hay `RESEND_API_KEY`, le llega
 el correo a quien la recibe y el aviso a quien compró; por WhatsApp se manda con el botón (mensaje ya escrito).
-Vence el mismo día 3 meses después (o el último día del mes) y se puede prorrogar 30 días una vez.
+Vence el mismo día 6 meses después (o el último día del mes) y se puede prorrogar 30 días una vez.
 Para usarla, en **Gift cards → Usar saldo** se descuenta con el código y el número de pedido.

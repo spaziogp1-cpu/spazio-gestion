@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { TarjetaGift, TarjetaGiftDorso } from '@/components/tarjeta-gift';
-import { errorMonto, fechaAR, fechaVencimiento, GC_DEDICATORIA_MAX, GC_MONTOS_SUGERIDOS, GC_OCASIONES, GC_REVISION_DESDE, fraseOcasion } from '@/lib/giftcard';
+import { errorMonto, fechaAR, fechaVencimiento, GC_DEDICATORIA_MAX, GC_MESES_VIGENCIA, GC_MONTOS_SUGERIDOS, GC_OCASIONES, GC_REVISION_DESDE, fraseOcasion } from '@/lib/giftcard';
 import { pedirGiftCard, type EstadoGift } from './actions';
 
 const pesos = (n: number) => `$${Math.round(n).toLocaleString('es-AR')}`;
@@ -126,7 +126,7 @@ export function Comprar({ hoy, maxInicio }: { hoy: string; maxInicio: string }) 
           <label htmlFor="g-inicio">¿Desde cuándo vale?</label>
           <input id="g-inicio" name="fecha_inicio" type="date" min={hoy} max={maxInicio} value={inicio} onChange={(e) => setInicio(e.target.value || hoy)} />
           <span className="ayuda">
-            Tiene 3 meses desde esa fecha para hacer su pedido (hasta el {fechaAR(vence)}). Si la transferencia se acredita después, los 3 meses cuentan desde ese día. Podés elegir hasta 60 días adelante.
+            Tiene {GC_MESES_VIGENCIA} meses desde esa fecha para hacer su pedido (hasta el {fechaAR(vence)}). Si la transferencia se acredita después, los {GC_MESES_VIGENCIA} meses cuentan desde ese día. Podés elegir hasta 60 días adelante.
           </span>
         </div>
       </div>

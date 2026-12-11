@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { Marca } from '@/components/marca';
 import { TarjetaGift } from '@/components/tarjeta-gift';
 import { hoyAR, sumarDiasCorridos } from '@/lib/fechas';
-import { GC_INICIO_MAX_DIAS } from '@/lib/giftcard';
+import { GC_INICIO_MAX_DIAS, GC_MESES_VIGENCIA } from '@/lib/giftcard';
 import { createClient } from '@/lib/supabase/server';
 import { Comprar } from './comprar';
 
@@ -43,7 +43,7 @@ export default async function GiftCardPage() {
           <ul>
             <li>No se cobra acá: te escribimos por WhatsApp con los datos para transferir.</li>
             <li>Cuando se acredita la transferencia, la activamos y le llega a quien la recibe por correo y WhatsApp.</li>
-            <li>Tiene 3 meses para hacer su pedido. Se usa en todos nuestros productos, también para pagar el envío.</li>
+            <li>Tiene {GC_MESES_VIGENCIA} meses para hacer su pedido. Se usa en todos nuestros productos, también para pagar el envío.</li>
             <li>Es un saldo en pesos, no un precio congelado: si lo que elige cuesta más, paga la diferencia; si cuesta menos, el resto le queda para otra compra mientras esté vigente.</li>
             <li>Se pueden combinar hasta 3 gift cards en un pedido. Si te arrepentís, tenés 10 días para cancelarla mientras no se haya usado.</li>
           </ul>

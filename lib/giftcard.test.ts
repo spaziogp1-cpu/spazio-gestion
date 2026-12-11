@@ -11,18 +11,18 @@ test('montos: mínimo $50.000 y múltiplos de $10.000, sin máximo', () => {
   assert.match(errorMonto(0)!, /monto/);
 });
 
-test('vencimiento: mismo día 3 meses después, o el último día del mes', () => {
-  assert.equal(fechaVencimiento('2026-10-25', '2026-10-25'), '2027-01-25');
-  assert.equal(fechaVencimiento('2026-11-30', '2026-11-30'), '2027-02-28');
-  assert.equal(fechaVencimiento('2027-11-30', '2027-11-30'), '2028-02-29');
-  assert.equal(fechaVencimiento('2026-12-15', '2026-12-15'), '2027-03-15');
+test('vencimiento: mismo día 6 meses después, o el último día del mes', () => {
+  assert.equal(fechaVencimiento('2026-10-25', '2026-10-25'), '2027-04-25');
+  assert.equal(fechaVencimiento('2026-08-31', '2026-08-31'), '2027-02-28');
+  assert.equal(fechaVencimiento('2027-08-31', '2027-08-31'), '2028-02-29');
+  assert.equal(fechaVencimiento('2026-12-15', '2026-12-15'), '2027-06-15');
 });
 
 test('vencimiento: cuenta desde la fecha más tardía (elegida o acreditación)', () => {
   // Pidió que arranque el 1/12 y transfirió antes: corre desde el 1/12.
-  assert.equal(fechaVencimiento('2026-12-01', '2026-10-27'), '2027-03-01');
+  assert.equal(fechaVencimiento('2026-12-01', '2026-10-27'), '2027-06-01');
   // Eligió hoy pero la transferencia se acreditó días después: corre desde la acreditación.
-  assert.equal(fechaVencimiento('2026-10-25', '2026-10-28'), '2027-01-28');
+  assert.equal(fechaVencimiento('2026-10-25', '2026-10-28'), '2027-04-28');
 });
 
 test('código: acepta con o sin guiones y en minúscula; rechaza letras confusas', () => {

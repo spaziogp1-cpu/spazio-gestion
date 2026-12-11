@@ -7,7 +7,7 @@ export const GC_REVISION_DESDE = 3_000_000;
 export const GC_MONTOS_SUGERIDOS = [100_000, 300_000, 500_000, 1_000_000];
 export const GC_INICIO_MAX_DIAS = 60;
 export const GC_DEDICATORIA_MAX = 240;
-export const GC_MESES_VIGENCIA = 3;
+export const GC_MESES_VIGENCIA = 6;
 export const GC_PRORROGA_DIAS = 30;
 
 // Frases de Spazio por ocasión: van chiquitas en la tarjeta, nunca nombran un mueble puntual.
@@ -48,7 +48,7 @@ export function normalizarCodigo(texto: string): string | null {
   return `SPZ-${limpio.slice(0, 4)}-${limpio.slice(4)}`;
 }
 
-// Último día para pedir: mismo número de día 3 meses después; si ese día no existe,
+// Último día para pedir: mismo número de día 6 meses después; si ese día no existe,
 // el último día del mes (30/11 → 28/02). Arranca de la fecha más tardía entre
 // la que eligió quien compra y la de la transferencia acreditada.
 export function fechaVencimiento(fechaElegida: string, fechaAcreditacion: string, meses = GC_MESES_VIGENCIA): string {
