@@ -39,6 +39,8 @@ export type OrdenTN = {
   note?: string | null;
   owner_note?: string | null;
   products?: {
+    product_id?: number | string | null;
+    variant_id?: number | string | null;
     name?: string | Record<string, string> | null;
     variant_values?: (string | Record<string, string>)[] | null;
     quantity?: string | number | null;

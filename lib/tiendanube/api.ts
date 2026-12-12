@@ -2,6 +2,7 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { OrdenTN } from './mapeo';
+import type { ProductoTN } from './stock-compartido';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Cliente = SupabaseClient<any, any, any>;
@@ -62,6 +63,12 @@ async function tn<T>(c: Conexion, ruta: string, init?: RequestInit): Promise<T> 
 
 export const obtenerOrden = (c: Conexion, id: number | string) => tn<OrdenTN>(c, `/orders/${id}`);
 
+export const obtenerProducto = (c: Conexion, id: number | string) => tn<ProductoTN>(c, `/products/${id}`);
+
+/** Cambia el stock de una variante. Necesita el permiso "Products (escritura)" en la app de Tienda Nube. */
+export const cambiarStockVariante = (c: Conexion, productoId: number, varianteId: number, stock: number) =>
+  tn(c, `/products/${productoId}/variants/${varianteId}`, { method: 'PUT', body: JSON.stringify({ stock }) });
+
 export async function ordenesPagadasDesde(c: Conexion, desdeISO: string): Promise<OrdenTN[]> {
   const todas: OrdenTN[] = [];
   for (let page = 1; page <= 10; page++) {
@@ -80,12 +87,12 @@ export async function ordenesPagadasDesde(c: Conexion, desdeISO: string): Promis
   return todas;
 }
 
-/** Deja registrados los avisos de ventas pagadas y canceladas, apuntando a esta app. */
+/** Deja registrados los avisos de ventas (creadas, pagadas y canceladas), apuntando a esta app. */
 export async function registrarWebhooks(c: Conexion, urlBase: string): Promise<string[]> {
   const url = `${urlBase.replace(/\/$/, '')}/api/tiendanube/webhook`;
   const existentes = await tn<{ id: number; event: string; url: string }[]>(c, '/webhooks').catch(() => []);
   const hechos: string[] = [];
-  for (const event of ['order/paid', 'order/cancelled']) {
+  for (const event of ['order/created', 'order/paid', 'order/cancelled']) {
     if (existentes.some((w) => w.event === event && w.url === url)) {
       hechos.push(event);
       continue;

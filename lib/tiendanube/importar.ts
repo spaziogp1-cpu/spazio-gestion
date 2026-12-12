@@ -47,7 +47,7 @@ async function marcar(db: Cliente, ordenId: number, estado: string, detalle: str
     .eq('orden_id', ordenId);
 }
 
-async function avisarEquipo(db: Cliente, tipo: string, titulo: string, cuerpo: string | null, link: string, clave: string) {
+export async function avisarEquipo(db: Cliente, tipo: string, titulo: string, cuerpo: string | null, link: string, clave: string) {
   const { data: equipo } = await db.from('equipo').select('id').eq('activo', true);
   const filas = (equipo ?? []).map((m: { id: string }) => ({ usuario_id: m.id, tipo, titulo, cuerpo, link, clave: `${clave}:${m.id}` }));
   if (filas.length) await db.from('notificaciones').upsert(filas, { onConflict: 'clave', ignoreDuplicates: true });

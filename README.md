@@ -114,7 +114,8 @@ Queda como una app más.
 
 1. En partners.tiendanube.com, creá una app (para uso propio) con:
    - URL de redirección: `https://spazio-gestion.vercel.app/api/tiendanube/callback`
-   - Permisos: **Orders (lectura)** y **Customers (lectura)**
+   - Permisos: **Orders (lectura)**, **Customers (lectura)** y **Products (escritura)** (este último
+     para el stock compartido entre colores, ver abajo)
    - Las URLs obligatorias de datos personales pueden apuntar a `https://spazio-gestion.vercel.app/api/tiendanube/webhook`
 2. Cargá `TIENDANUBE_APP_ID` y `TIENDANUBE_CLIENT_SECRET` en Vercel y hacé Redeploy.
 3. Corré la migración 0008.
@@ -124,6 +125,18 @@ Desde ese momento, cada venta pagada crea un pedido (canal Tienda Nube, sin vend
 escribe en la planilla. Si la venta ya estaba cargada a mano (mismo email o teléfono, canal
 Tienda Nube, ±4 días), se une a ese pedido. El proceso diario repasa los últimos 3 días por si
 algún aviso no llegó. Si una venta se cancela en la tienda, avisa al equipo pero no cancela solo.
+
+### Stock compartido entre colores
+
+En algunos productos todos los colores usan la misma estructura (hoy: **Mesa Helios sin Estante**).
+Cuando entra una orden, Tienda Nube descuenta solo el color vendido; la app descuenta lo mismo de los
+demás colores de esa medida, para que todos queden iguales. Si la orden se cancela y Tienda Nube
+devuelve el stock, la app lo devuelve también al resto. Cada orden queda anotada en
+`tiendanube_stock_compartido` (migración 0032) y no se descuenta dos veces. Si algo falla, avisa al equipo.
+
+Para sumar otro producto: agregarlo en `GRUPOS_STOCK` (`lib/tiendanube/stock-compartido.ts`).
+Requisitos: permiso **Products (escritura)** en la app de Tienda Nube y volver a tocar
+**Conectar con Tienda Nube** en Ajustes (así también se registra el aviso de "orden creada").
 
 ## Asistente de IA (Claude o ChatGPT)
 
