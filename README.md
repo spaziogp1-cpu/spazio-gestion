@@ -45,6 +45,7 @@ Stack: Next.js + Supabase + Vercel. La especificación completa está en el docu
 23. `supabase/migrations/0029_stock.sql` — stock para entrega inmediata: muebles hechos con foto, cantidad y precio; al venderlos se descuentan y el pedido arranca como «Fabricada»
 24. `supabase/migrations/0030_entregas_cualquier_etapa.sql` — entregas: cualquier pedido activo (señado, en fabricación, fabricado…) se puede planificar; al confirmar la ruta, el que no está hecho conserva su etapa
 25. `supabase/migrations/0031_entregas_sin_filtros.sql` — entregas sin filtros: todo pedido activo con dirección entra (cualquier etapa y forma de envío) y queda lista apenas está ubicada en el mapa, que se hace sola
+26. `supabase/migrations/0032_stock_descuento_automatico.sql` — stock que se descuenta solo: los productos marcados «Se descuenta solo» (sillas y taburetes Cesca, bases, módulos) bajan con cada venta, cargada en la app, desde Tienda Nube o por el asistente
 
 ## Variables en Vercel (Settings → Environment Variables)
 

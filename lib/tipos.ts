@@ -203,6 +203,7 @@ export type MuebleStock = {
   ubicacion: string;
   foto_ruta: string | null;
   notas: string | null;
+  descuento_automatico?: boolean;
   creado_en: string;
   actualizado_en: string;
 };

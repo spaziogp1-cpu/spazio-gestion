@@ -153,6 +153,9 @@ export async function procesarOrden(db: Cliente, ordenId: number, yaLeida?: Orde
     });
     if (error || !pedidoId) throw new Error(error?.message ?? 'No se pudo crear el pedido');
     await ubicarPendientes(db, { pedidoId: pedidoId as string }).catch(() => {});
+    // Productos marcados «Se descuenta solo» en Stock bajan una unidad por venta.
+    const { error: errStock } = await db.rpc('stock_descontar_venta', { p_pedido: pedidoId });
+    if (errStock) console.error('descuento automático de stock tn', errStock.message);
 
     await marcar(db, ordenId, 'creado', null, pedidoId);
 

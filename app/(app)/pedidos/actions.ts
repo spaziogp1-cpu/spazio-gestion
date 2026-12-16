@@ -136,6 +136,11 @@ export async function crearPedido(_prev: Estado, fd: FormData): Promise<Estado> 
   if (deStock.length) {
     if (todoDeStock) await supabase.from('pedidos').update({ etapa: 'lista' }).eq('id', id);
     revalidatePath('/stock');
+  } else {
+    // Productos marcados «Se descuenta solo» (sillas Cesca, bases…): bajan del stock aunque no se eligieron de ahí.
+    const { error: e } = await supabase.rpc('stock_descontar_venta', { p_pedido: id });
+    if (e) console.error('descuento automático de stock', e.message);
+    revalidatePath('/stock');
   }
 
   // Si viene de un presupuesto del cotizador, queda vinculado y aprobado.
