@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { leerReglaPlazo } from '@/lib/parametros';
 import { miembroActual } from '@/lib/sesion';
-import type { PedidoProveedor, Proveedor } from '@/lib/tipos';
+import { plata } from '@/lib/formato';
+import type { CuentaProveedor, PedidoProveedor, Proveedor } from '@/lib/tipos';
 import { FilaProveedor } from '../pedidos/[id]/proveedores-pedido';
 import NuevoStock from './nuevo-stock';
 
@@ -24,11 +25,18 @@ export default async function ProveedoresPage({ searchParams }: { searchParams: 
   if (tipo === 'stock') consulta = consulta.is('pedido_id', null);
   if (tipo === 'clientes') consulta = consulta.not('pedido_id', 'is', null);
 
-  const [{ data: provs }, { data }, plazo] = await Promise.all([
+  const [{ data: provs }, { data }, plazo, { data: cuentasData }] = await Promise.all([
     supabase.from('proveedores').select('id, nombre, plazo_dias').eq('activo', true).order('nombre'),
     consulta,
     leerReglaPlazo(supabase),
+    // Cuentas corrientes (migración 0033); sin la migración no se muestran.
+    supabase.from('proveedores_cuentas').select('*'),
   ]);
+  const ordenProv = (n: string) => (n === 'Vidpro' ? 0 : n === 'STG' ? 1 : 2);
+  const cuentas = ((cuentasData ?? []) as CuentaProveedor[])
+    .filter((c) => c.activo || c.cantidad_pedidos > 0 || Number(c.saldo) !== 0)
+    .sort((a, b) => ordenProv(a.nombre) - ordenProv(b.nombre) || Number(b.saldo) - Number(a.saldo) || a.nombre.localeCompare(b.nombre));
+  const deudaTotal = cuentas.reduce((s, c) => s + Math.max(0, Number(c.saldo)), 0);
   const lista = (data ?? []) as PedidoProveedor[];
   // Vidpro y STG primero, después el resto por nombre.
   const proveedores = ((provs ?? []) as Proveedor[]).sort((a, b) => {
@@ -62,6 +70,37 @@ export default async function ProveedoresPage({ searchParams }: { searchParams: 
           Reporte de gastos
         </Link>
       </div>
+
+      {cuentas.length > 0 && (
+        <>
+          <div className="acciones" style={{ justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
+            <h2>Cuentas corrientes</h2>
+            {deudaTotal > 0 && (
+              <span className="small quiet">
+                Les debemos <strong className="num">{plata(deudaTotal)}</strong>
+              </span>
+            )}
+          </div>
+          <div className="cuentas">
+            {cuentas.map((c) => (
+              <Link key={c.proveedor_id} href={`/proveedores/${c.proveedor_id}`} className="card cuenta">
+                <div style={{ fontWeight: 650 }}>{c.nombre}</div>
+                <div className="xs faint">{c.que_provee ?? `${c.cantidad_pedidos} pedidos`}</div>
+                <div
+                  className="cuenta-saldo num"
+                  style={{ color: Number(c.saldo) > 0 ? 'var(--danger)' : Number(c.saldo) < 0 ? 'var(--ok)' : 'var(--ink-3)' }}
+                >
+                  {plata(Math.abs(Number(c.saldo)))}
+                </div>
+                <div className="xs quiet">
+                  {Number(c.saldo) > 0 ? 'Le debemos' : Number(c.saldo) < 0 ? 'A favor nuestro' : 'Al día'}
+                  {c.sin_precio > 0 && <span style={{ color: 'var(--warn)' }}> · {c.sin_precio} sin costo</span>}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
 
       <NuevoStock proveedores={proveedores} feriados={plazo.feriados} />
 

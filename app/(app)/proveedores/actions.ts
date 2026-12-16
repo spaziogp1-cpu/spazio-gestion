@@ -18,6 +18,7 @@ function refrescar(pedidoId: string | null) {
   revalidatePath('/produccion');
   revalidatePath('/proveedores');
   revalidatePath('/proveedores/reporte');
+  revalidatePath('/proveedores/[id]', 'page');
 }
 
 export async function pedirAProveedor(pedidoId: string, _prev: EstadoProv, fd: FormData): Promise<EstadoProv> {
@@ -152,4 +153,35 @@ export async function actualizarMonto(pedidoId: string | null, id: string, texto
   refrescar(pedidoId);
   revalidatePath('/proveedores/reporte');
   return { ok: 'Precio guardado' };
+}
+
+// ---------------------------------------------------------------------
+// Cuenta corriente: pagos a proveedores
+// ---------------------------------------------------------------------
+export async function registrarPagoProveedor(proveedorId: string, _prev: EstadoProv, fd: FormData): Promise<EstadoProv> {
+  const { miembro, supabase } = await miembroActual();
+  const monto = leerMonto(fd.get('monto'));
+  if (!(monto > 0)) return { error: 'Escribí el monto pagado.' };
+  const { error } = await supabase.from('pagos_proveedor').insert({
+    proveedor_id: proveedorId,
+    fecha: fechaValida(texto(fd.get('fecha'))) ?? hoyAR(),
+    monto,
+    medio: texto(fd.get('medio')),
+    nota: texto(fd.get('nota')),
+    creado_por: miembro.id,
+  });
+  if (error) {
+    if (/pagos_proveedor/.test(error.message)) return { error: 'Falta correr la migración 0033 en Supabase.' };
+    return { error: `No se pudo guardar: ${error.message}` };
+  }
+  refrescar(null);
+  return { ok: 'Pago registrado' };
+}
+
+export async function borrarPagoProveedor(id: string): Promise<EstadoProv> {
+  const { supabase } = await miembroActual();
+  const { error } = await supabase.from('pagos_proveedor').delete().eq('id', id);
+  if (error) return { error: 'No se pudo borrar el pago.' };
+  refrescar(null);
+  return { ok: 'Pago borrado' };
 }

@@ -79,6 +79,44 @@ export type PedidoProveedor = {
   demorado: boolean;
 };
 
+export type PedidoCosto = {
+  pedido_id: string;
+  numero: number;
+  cliente_nombre: string;
+  fecha_venta: string;
+  etapa: string;
+  total: number;
+  costo_proveedores: number;
+  prov_con_precio: number;
+  prov_sin_precio: number;
+  costo_planilla: number | null;
+  costo_total: number | null;
+  origen_costo: 'proveedores' | 'planilla' | 'sin_costo';
+};
+
+export type CuentaProveedor = {
+  proveedor_id: string;
+  nombre: string;
+  que_provee: string | null;
+  activo: boolean;
+  total_pedido: number;
+  total_pagado: number;
+  saldo: number;
+  cantidad_pedidos: number;
+  sin_precio: number;
+  ultimo_movimiento: string | null;
+};
+
+export type PagoProveedor = {
+  id: string;
+  proveedor_id: string;
+  fecha: string;
+  monto: number;
+  medio: string | null;
+  nota: string | null;
+  creado_en: string;
+};
+
 export type Item = {
   id: string;
   producto: string;
