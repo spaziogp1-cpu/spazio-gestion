@@ -1294,3 +1294,17 @@ input.formula { font-size: 16px; }
 .stock-foto { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-2); }
 .stock-foto-vacia { display: grid; place-items: center; color: var(--ink-3); font-size: 13px; }
 .stock-foto-vista { width: 100%; max-width: 280px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+
+/* Costo total del pedido (suma de proveedores) */
+.costo-total {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+  padding: 12px 14px; margin-bottom: 10px; border-radius: var(--r-md); background: var(--surface-2);
+}
+.costo-total-valor { font-size: 24px; font-weight: 680; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+/* Cuentas corrientes con proveedores */
+.cuentas { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.cuenta { display: block; padding: 12px 14px; color: inherit; text-decoration: none; }
+.cuenta:hover { border-color: var(--accent); }
+.cuenta-saldo { font-size: 20px; font-weight: 680; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.cuentas .card + .card { margin-top: 0; }

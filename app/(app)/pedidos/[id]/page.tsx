@@ -9,7 +9,7 @@ import { fechaCorta, fechaHora, fechaLarga, relativo } from '@/lib/fechas';
 import { linkWhatsApp, plata } from '@/lib/formato';
 import { leerReglaPlazo } from '@/lib/parametros';
 import { miembroActual } from '@/lib/sesion';
-import type { Archivo, Cliente, Comentario, Evento, Item, Pago, PedidoProveedor, PedidoResumen, Proveedor, Tarea } from '@/lib/tipos';
+import type { Archivo, Cliente, Comentario, Evento, Item, Pago, PedidoCosto, PedidoProveedor, PedidoResumen, Proveedor, Tarea } from '@/lib/tipos';
 import { FilaProveedor, NuevoPedidoProveedor } from './proveedores-pedido';
 import { ListaTareas, NuevaTarea } from '@/components/tareas';
 import { CAMPOS_OCULTOS, autorEvento, textoEvento } from './historial';
@@ -35,7 +35,7 @@ export default async function FichaPedido({
   const { miembro, supabase } = await miembroActual();
 
   // Todo de una vez: el cliente se trae a través del pedido para no esperar a tener su id.
-  const [pR, clienteR, itemsR, pagosR, comentariosR, archivosR, eventosR, equipoR, provR, ppR, plazo, tareasR, remitoR, entregaR] = await Promise.all([
+  const [pR, clienteR, itemsR, pagosR, comentariosR, archivosR, eventosR, equipoR, provR, ppR, plazo, tareasR, remitoR, entregaR, costoR] = await Promise.all([
     supabase.from('pedidos_resumen').select('*').eq('id', id).maybeSingle(),
     supabase.from('pedidos').select('cliente:clientes(*)').eq('id', id).maybeSingle(),
     supabase.from('pedido_items').select('*').eq('pedido_id', id).order('orden').order('creado_en'),
@@ -57,6 +57,8 @@ export default async function FichaPedido({
       .order('intento', { ascending: false })
       .limit(1)
       .maybeSingle(),
+    // Costo total (migración 0033); si no está, se calcula con lo cargado acá.
+    supabase.from('pedidos_costos').select('*').eq('pedido_id', id).maybeSingle(),
   ]);
   if (!pR.data) notFound();
   const p = pR.data as PedidoResumen;
@@ -80,6 +82,17 @@ export default async function FichaPedido({
   const sugerencias: Record<string, string> = { STG: 'Estructura cromada · ' + items.map(describir).join(' · ') };
   if (conVidrio.length > 0) sugerencias.Vidpro = conVidrio.map(describir).join(' · ');
   const yaPedidos = pedidosProv.filter((x) => x.estado !== 'cancelado').map((x) => x.proveedor_id);
+
+  // Costo total: la suma de lo que cobra cada proveedor (sin los cancelados).
+  // Si no hay ningún precio cargado, el que vino de la planilla Huber.
+  const activosProv = pedidosProv.filter((x) => x.estado !== 'cancelado');
+  const conPrecio = activosProv.filter((x) => x.monto != null);
+  const sinPrecio = activosProv.length - conPrecio.length;
+  const costoPlanilla = (costoR.data as PedidoCosto | null)?.costo_planilla ?? null;
+  const costoTotal =
+    conPrecio.length > 0 ? conPrecio.reduce((s, x) => s + Number(x.monto), 0) : costoPlanilla != null ? Number(costoPlanilla) : null;
+  const origenCosto = conPrecio.length > 0 ? 'proveedores' : costoPlanilla != null ? 'planilla' : 'sin_costo';
+  const margen = costoTotal != null && Number(p.total) > 0 ? Number(p.total) - costoTotal : null;
 
   // Links temporales (1 hora) para ver los archivos privados.
   const urls = new Map<string, string>();
@@ -160,6 +173,35 @@ export default async function FichaPedido({
               </span>
             </div>
             <div className="seccion">
+              <div className="costo-total">
+                <div>
+                  <div className="quiet small">Costo total</div>
+                  <div className={`costo-total-valor num${costoTotal == null ? ' faint' : ''}`}>
+                    {costoTotal != null ? plata(costoTotal) : 'Sin costo'}
+                  </div>
+                  <div className="xs faint" style={{ marginTop: 2 }}>
+                    {origenCosto === 'proveedores'
+                      ? `Suma de ${conPrecio.length} ${conPrecio.length === 1 ? 'proveedor' : 'proveedores'}`
+                      : origenCosto === 'planilla'
+                        ? 'Según la planilla Huber · al cargar precios acá, manda lo de acá'
+                        : 'Cargá el precio de cada proveedor y se suma solo'}
+                  </div>
+                </div>
+                {margen != null && (
+                  <div style={{ textAlign: 'right' }}>
+                    <div className="quiet small">Margen</div>
+                    <div className="num" style={{ fontWeight: 650, fontSize: 18, color: margen >= 0 ? 'var(--ok)' : 'var(--danger)' }}>
+                      {plata(margen)}
+                    </div>
+                    <div className="xs faint">{Math.round((margen / Number(p.total)) * 100)}% de {plata(p.total)}</div>
+                  </div>
+                )}
+              </div>
+              {sinPrecio > 0 && (
+                <p className="xs" style={{ color: 'var(--warn)', fontWeight: 600, margin: '0 0 8px' }}>
+                  {sinPrecio === 1 ? 'Falta el precio de 1 proveedor' : `Faltan los precios de ${sinPrecio} proveedores`}: el costo puede ser mayor.
+                </p>
+              )}
               {pedidosProv.length === 0 && (
                 <p className="quiet small">
                   Todavía no se registró qué se pidió a Vidpro, STG u otro proveedor. Al registrarlo, el pedido pasa a “Pedido a fábrica”.

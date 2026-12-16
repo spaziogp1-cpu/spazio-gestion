@@ -75,11 +75,15 @@ export function FilaProveedor({ pp, conPedido = false }: { pp: PedidoProveedor; 
             <button
               type="button"
               className="btn btn-fantasma btn-chico num"
-              style={{ minHeight: 24, padding: '0 4px', color: pp.monto != null ? 'var(--ink)' : 'var(--accent)' }}
+              style={{
+                minHeight: 24,
+                padding: '0 4px',
+                color: pp.monto != null ? 'var(--ink)' : pp.estado === 'cancelado' ? 'var(--ink-3)' : 'var(--warn)',
+              }}
               onClick={() => setEditandoMonto(true)}
-              title="Precio pagado al proveedor"
+              title="Costo: lo que nos cobra el proveedor"
             >
-              {pp.monto != null ? plata(pp.monto) : '+ precio'}
+              {pp.monto != null ? plata(pp.monto) : '+ costo'}
             </button>
           )}
         </div>
@@ -90,12 +94,12 @@ export function FilaProveedor({ pp, conPedido = false }: { pp: PedidoProveedor; 
             type="text"
             inputMode="numeric"
             className="num"
-            placeholder="$ precio al proveedor"
+            placeholder="$ costo del proveedor"
             value={monto}
             onChange={(e) => setMonto(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && guardarMonto()}
             autoFocus
-            aria-label="Precio al proveedor"
+            aria-label="Costo del proveedor"
             style={{ minHeight: 36 }}
           />
           <button type="button" className="btn btn-chico btn-primario" disabled={pendiente} onClick={guardarMonto}>
@@ -176,26 +180,73 @@ export function NuevoPedidoProveedor({
     }
   }, [estado]);
 
-  // Registro en un toque: proveedor, hoy y el detalle armado con los productos.
-  const pedirYa = (prov: Proveedor) => {
+  // Registro rápido: proveedor, hoy, el detalle armado con los productos y el costo.
+  const [rapido, setRapido] = useState<Proveedor | null>(null);
+  const [costoRapido, setCostoRapido] = useState('');
+  const pedirYa = (prov: Proveedor, costo: string) => {
     const fd = new FormData();
     fd.set('proveedor_id', prov.id);
     fd.set('detalle', sugerencias[prov.nombre] ?? '');
     fd.set('fecha_pedido', hoyAR());
+    if (costo.trim()) fd.set('monto', costo);
     startTransition(() => accion(fd));
   };
+  useEffect(() => {
+    if (estado.ok) {
+      setRapido(null);
+      setCostoRapido('');
+    }
+  }, [estado]);
   const rapidos = proveedores.filter((p) => sugerencias[p.nombre] !== undefined && !yaPedidos.includes(p.id));
 
   if (!abierto)
     return (
       <div style={{ marginTop: 8 }} className="form-bloque">
-        {rapidos.length > 0 && (
+        {rapidos.length > 0 && !rapido && (
           <div className="acciones">
             {rapidos.map((p) => (
-              <button key={p.id} type="button" className="btn btn-primario btn-chico" disabled={guardando} onClick={() => pedirYa(p)}>
-                {guardando ? 'Guardando…' : `✓ Ya se pidió a ${p.nombre}`}
+              <button key={p.id} type="button" className="btn btn-primario btn-chico" disabled={guardando} onClick={() => setRapido(p)}>
+                {`✓ Ya se pidió a ${p.nombre}`}
               </button>
             ))}
+          </div>
+        )}
+        {rapido && (
+          <div className="item">
+            <label htmlFor="pp_costo_rapido" className="small" style={{ fontWeight: 600 }}>
+              ¿Cuánto nos cobra {rapido.nombre}?
+            </label>
+            <div className="acciones" style={{ marginTop: 6, flexWrap: 'nowrap' }}>
+              <input
+                id="pp_costo_rapido"
+                type="text"
+                inputMode="numeric"
+                className="num"
+                placeholder="$ costo"
+                value={costoRapido}
+                onChange={(e) => setCostoRapido(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && costoRapido.trim() && pedirYa(rapido, costoRapido)}
+                autoFocus
+                style={{ minHeight: 36 }}
+              />
+              <button
+                type="button"
+                className="btn btn-chico btn-primario"
+                disabled={guardando || !costoRapido.trim()}
+                onClick={() => pedirYa(rapido, costoRapido)}
+              >
+                {guardando ? 'Guardando…' : 'Registrar'}
+              </button>
+            </div>
+            <div className="acciones" style={{ marginTop: 6 }}>
+              <button type="button" className="btn btn-chico btn-fantasma" disabled={guardando} onClick={() => pedirYa(rapido, '')}>
+                Todavía no sé el costo
+              </button>
+              <button type="button" className="btn btn-chico btn-fantasma" onClick={() => setRapido(null)}>
+                Cancelar
+              </button>
+            </div>
+            <div className="xs faint" style={{ marginTop: 4 }}>Se suma al costo total del pedido y a la cuenta corriente de {rapido.nombre}.</div>
           </div>
         )}
         {estado.error && <p className="error-form">{estado.error}</p>}
@@ -259,8 +310,9 @@ export function NuevoPedidoProveedor({
         </div>
       </div>
       <div className="campo">
-        <label htmlFor="pp_monto">Precio al proveedor (opcional)</label>
+        <label htmlFor="pp_monto">Costo (lo que nos cobra el proveedor)</label>
         <input id="pp_monto" name="monto" type="text" inputMode="numeric" className="num" placeholder="$" />
+        <span className="ayuda">Se suma al costo total del pedido y a la cuenta corriente del proveedor.</span>
       </div>
       <div className="campo">
         <label htmlFor="pp_link">Link al pedido en Drive (opcional)</label>

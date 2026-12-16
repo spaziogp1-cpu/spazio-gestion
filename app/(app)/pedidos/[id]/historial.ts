@@ -27,6 +27,7 @@ const CAMPOS: Record<string, string> = {
   cantidad: 'la cantidad',
   precio: 'el precio',
   monto: 'el monto',
+  costo_planilla: 'el costo (planilla Huber)',
   estado: 'el estado',
   detalle: 'el detalle',
   fecha_pedido: 'la fecha de pedido',
@@ -57,7 +58,7 @@ function valor(campo: string, v: string | null): string {
   if (campo === 'estado') return ({ pedido: 'pedido', recibido: 'recibido', cancelado: 'cancelado', pendiente: 'pendiente', en_curso: 'en curso', bloqueada: 'trabada', hecha: 'hecha' } as Record<string, string>)[v] ?? v;
   if (campo.startsWith('hora')) return v.slice(0, 5);
   if (campo.startsWith('fecha') || campo === 'vencimiento') return fechaCorta(v);
-  if (['total', 'precio_envio_cliente', 'precio', 'monto'].includes(campo)) return plata(v);
+  if (['total', 'precio_envio_cliente', 'precio', 'monto', 'costo_planilla'].includes(campo)) return plata(v);
   return v.length > 40 ? v.slice(0, 40) + '…' : v;
 }
 
