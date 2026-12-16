@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularFechaLimite, diasEntre, esHabil, hoyAR, sumarDiasHabiles } from './fechas';
+import { calcularFechaLimite, diasEntre, esHabil, hoyAR, inicioSemanaProveedor, sumarDiasHabiles } from './fechas';
 
 const sinFeriados = new Set<string>();
 
@@ -34,4 +34,15 @@ test('diferencia en días', () => {
 test('hoy en Buenos Aires aunque en UTC ya sea mañana', () => {
   // 18/10 23:30 en Buenos Aires = 19/10 02:30 UTC
   assert.equal(hoyAR(new Date('2026-10-19T02:30:00Z')), '2026-10-18');
+});
+
+test('semana de proveedores: de sábado a viernes', () => {
+  // sábado 12/12/2026 → el mismo sábado; viernes 18/12 → sábado 12/12
+  assert.equal(inicioSemanaProveedor('2026-12-12'), '2026-12-12');
+  assert.equal(inicioSemanaProveedor('2026-12-13'), '2026-12-12');
+  assert.equal(inicioSemanaProveedor('2026-12-18'), '2026-12-12');
+  // sábado 19/12 arranca otra semana
+  assert.equal(inicioSemanaProveedor('2026-12-19'), '2026-12-19');
+  // cruza de mes: miércoles 2/12 → sábado 28/11
+  assert.equal(inicioSemanaProveedor('2026-12-02'), '2026-11-28');
 });
