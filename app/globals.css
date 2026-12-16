@@ -1308,3 +1308,10 @@ input.formula { font-size: 16px; }
 .cuenta:hover { border-color: var(--accent); }
 .cuenta-saldo { font-size: 20px; font-weight: 680; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .cuentas .card + .card { margin-top: 0; }
+
+/* Planilla semanal a proveedores: cada pedido agrupa sus productos */
+.tabla-semana td { border-bottom: 0; }
+.tabla-semana tr.grupo-inicio td { border-top: 1px solid var(--line); }
+.tabla-semana tbody tr:first-child td { border-top: 0; }
+.tabla-semana tfoot td { border-top: 2px solid var(--line); }
+.tabla-semana th { white-space: nowrap; }

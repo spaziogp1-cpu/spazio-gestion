@@ -66,9 +66,14 @@ export default async function ProveedoresPage({ searchParams }: { searchParams: 
             {!recibidos && demorados > 0 && <span style={{ color: 'var(--danger)', fontWeight: 600 }}> · {demorados} demorados</span>}
           </p>
         </div>
-        <Link href="/proveedores/reporte" className="btn">
-          Reporte de gastos
-        </Link>
+        <div className="acciones">
+          <Link href="/proveedores/semana" className="btn btn-primario">
+            Pedido semanal
+          </Link>
+          <Link href="/proveedores/reporte" className="btn">
+            Reporte de gastos
+          </Link>
+        </div>
       </div>
 
       {cuentas.length > 0 && (

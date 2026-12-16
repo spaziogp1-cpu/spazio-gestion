@@ -91,6 +91,13 @@ export function inicioSemana(fecha: string): string {
   return sumarDiasCorridos(fecha, dia === 0 ? -6 : 1 - dia);
 }
 
+// Sábado de la semana de pedidos a proveedores (va de sábado a viernes:
+// el viernes se le hace el pedido a STG con todo lo que entró en la semana).
+export function inicioSemanaProveedor(fecha: string): string {
+  const dia = aUTC(fecha).getUTCDay(); // 0 domingo, 6 sábado
+  return sumarDiasCorridos(fecha, -((dia + 1) % 7));
+}
+
 export function diaSemana(fecha: string): number {
   return aUTC(fecha).getUTCDay();
 }
