@@ -330,7 +330,7 @@ export const HERRAMIENTAS: Herramienta[] = [
       'Carga una venta nueva, igual que el formulario "Nuevo pedido" de la app: queda en etapa Señado, con la fecha límite calculada (20-25 días hábiles, o 30-35 si lleva estructura cromada), la fila en la planilla, el remito y la entrega ubicada en el mapa. ' +
       'Si el cliente ya existe (mismo email o teléfono) se usa ese. ANTES de llamarla, mostrale a la persona el resumen del pedido (cliente, productos, total, seña, envío) y esperá que confirme. ' +
       `Canales: ${CANALES.map((c) => c.id).join(', ')}. Envío: ${ENVIOS.map((e) => e.id).join(', ')}. Formas de pago: ${FORMAS_PAGO.join(', ')}. Tipo de venta: ${TIPOS_VENTA.map((t) => t.id).join(', ')}. ` +
-      'Si la seña ya se cobró, pasala en "sena" (queda registrada como pago con la forma de pago). Para un pedido que sale del stock, cargalo desde la app.',
+      'Si la seña ya se cobró, pasala en "sena" (queda registrada como pago con la forma de pago). Los productos marcados en Stock como «Se descuenta solo» (por ejemplo sillas y taburetes Cesca, bases Asteroide y Helios, módulos) se descuentan solos y la respuesta dice cuántos quedan. Para vender un mueble puntual del showroom, cargalo desde la app con «Vender».',
     soloLectura: false,
     inputSchema: {
       type: 'object',
@@ -461,12 +461,19 @@ export const HERRAMIENTAS: Herramienta[] = [
 
       await anotarPendiente(db, pedidoId).catch(() => {});
       await ubicarPendientes(db, { pedidoId }).catch((e) => console.error('ubicar entrega ia', e));
+      const { data: descontado, error: errStock } = await db.rpc('stock_descontar_venta', { p_pedido: pedidoId });
+      if (errStock) console.error('descuento automático de stock ia', errStock.message);
       // Planilla y remito, después de responder.
       after(() => agregarAPlanilla(db, pedidoId).catch((e) => console.error('planilla ia', e)));
       after(() => generarRemito(pedidoId, { quien: `${yo.email}#ia` }).then((r) => !r.ok && console.error('remito ia', r.error), (e) => console.error('remito ia', e)));
 
       const { data: nuevo } = await db.from('pedidos_resumen').select('*').eq('id', pedidoId).single();
-      return { ok: true, ...(nuevo ? resumenPedido(nuevo) : {}), link: `https://spazio-gestion.vercel.app/pedidos/${pedidoId}` };
+      return {
+        ok: true,
+        ...(nuevo ? resumenPedido(nuevo) : {}),
+        ...(Array.isArray(descontado) && descontado.length ? { descontado_del_stock: descontado } : {}),
+        link: `https://spazio-gestion.vercel.app/pedidos/${pedidoId}`,
+      };
     },
   },
   {

@@ -205,6 +205,13 @@ export function FormMueble({ m, fotoActual, alCerrar }: { m?: MuebleStock; fotoA
           {errorFoto && <span className="ayuda" style={{ color: 'var(--danger)' }}>{errorFoto}</span>}
         </div>
 
+        <label className="acciones" style={{ alignItems: 'flex-start', gap: 8 }}>
+          <input type="checkbox" name="descuento_automatico" defaultChecked={Boolean(m?.descuento_automatico)} style={{ marginTop: 3 }} />
+          <span className="small">
+            Se descuenta solo: cada venta que lleve este producto (desde el formulario, Tienda Nube o el asistente) baja una unidad de acá.
+          </span>
+        </label>
+
         <div className="campo">
           <label htmlFor={`st-notas-${m?.id ?? 'n'}`}>Notas</label>
           <textarea id={`st-notas-${m?.id ?? 'n'}`} name="notas" placeholder="Detalle, raspón, es la de exhibición…" defaultValue={m?.notas ?? ''} />
@@ -262,7 +269,10 @@ export function TarjetaMueble({ m, foto, esAdmin }: { m: MuebleStock; foto: stri
           {m.precio != null && <span className="num">{plata(m.precio)}</span>}
         </div>
         {detalle && <div className="small quiet">{detalle}</div>}
-        <div className="xs faint">{nombreDe(UBICACIONES_STOCK, m.ubicacion)}</div>
+        <div className="xs faint">
+          {nombreDe(UBICACIONES_STOCK, m.ubicacion)}
+          {m.descuento_automatico ? ' · se descuenta solo con cada venta' : ''}
+        </div>
         {m.notas && <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{m.notas}</div>}
 
         <div className="acciones" style={{ alignItems: 'center', justifyContent: 'space-between' }}>

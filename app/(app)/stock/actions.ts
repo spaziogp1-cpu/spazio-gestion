@@ -26,6 +26,7 @@ function leerDatos(fd: FormData) {
     precio: precio ? leerMonto(precio) : null,
     ubicacion: UBICACIONES_STOCK.some((u) => u.id === ubicacion) ? ubicacion : 'otro',
     notas: texto(fd.get('notas')),
+    descuento_automatico: fd.get('descuento_automatico') === 'on',
   };
 }
 
@@ -45,7 +46,12 @@ export async function guardarMueble(id: string | null, _prev: EstadoStock, fd: F
     const cambios: Record<string, unknown> = { ...datos };
     if (fotoNueva) cambios.foto_ruta = fotoNueva;
     else if (quitarFoto) cambios.foto_ruta = null;
-    const { error } = await supabase.from('stock').update(cambios).eq('id', id);
+    let { error } = await supabase.from('stock').update(cambios).eq('id', id);
+    // Hasta que se corra la migración 0032, la columna no existe: se guarda sin ella.
+    if (error && /descuento_automatico/.test(error.message)) {
+      delete cambios.descuento_automatico;
+      ({ error } = await supabase.from('stock').update(cambios).eq('id', id));
+    }
     if (error) return { error: `No se pudo guardar: ${error.message}` };
     if (antes.foto_ruta && (fotoNueva || quitarFoto)) await supabase.storage.from('archivos').remove([antes.foto_ruta]);
     refrescar();
@@ -53,11 +59,12 @@ export async function guardarMueble(id: string | null, _prev: EstadoStock, fd: F
   }
 
   const cantidad = Math.max(1, Math.round(Number(fd.get('cantidad')) || 1));
-  const { data: nuevo, error } = await supabase
-    .from('stock')
-    .insert({ ...datos, cantidad, foto_ruta: fotoNueva, creado_por: miembro.id })
-    .select('id')
-    .single();
+  const alta = (fila: Record<string, unknown>) => supabase.from('stock').insert(fila).select('id').single();
+  let { data: nuevo, error } = await alta({ ...datos, cantidad, foto_ruta: fotoNueva, creado_por: miembro.id });
+  if (error && /descuento_automatico/.test(error.message)) {
+    const { descuento_automatico: _d, ...resto } = datos;
+    ({ data: nuevo, error } = await alta({ ...resto, cantidad, foto_ruta: fotoNueva, creado_por: miembro.id }));
+  }
   if (error || !nuevo) return { error: `No se pudo guardar: ${error?.message ?? 'error desconocido'}` };
   await supabase.from('stock_movimientos').insert({ stock_id: nuevo.id, cambio: cantidad, motivo: 'alta', creado_por: miembro.id });
   refrescar();
