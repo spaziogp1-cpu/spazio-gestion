@@ -245,3 +245,52 @@ export type MuebleStock = {
   creado_en: string;
   actualizado_en: string;
 };
+
+// Embalaje y control de calidad (migración 0034).
+export type ControlCalidad = {
+  id: string;
+  pedido_id: string;
+  item_id: string;
+  unidad: number;
+  estado: 'pendiente' | 'en_revision' | 'con_falla' | 'aprobada' | 'embalada';
+  checks: Record<string, 'ok' | 'falla'>;
+  checks_embalaje: Record<string, boolean>;
+  bultos: number | null;
+  observaciones: string | null;
+  revisado_por: string | null;
+  revisado_en: string | null;
+  embalado_por: string | null;
+  embalado_en: string | null;
+  actualizado_en: string;
+};
+
+export type FallaCalidad = {
+  id: string;
+  pedido_id: string;
+  control_id: string | null;
+  categoria: string;
+  descripcion: string;
+  gravedad: 'leve' | 'media' | 'grave';
+  estado: 'abierta' | 'resuelta';
+  resolucion: string | null;
+  tarea_id: string | null;
+  reportada_por: string | null;
+  resuelta_por: string | null;
+  resuelta_en: string | null;
+  creado_en: string;
+};
+
+export type EmbalajeResumen = {
+  pedido_id: string;
+  unidades: number;
+  controles: number;
+  aprobadas: number;
+  embaladas: number;
+  en_curso: number;
+  fallas_abiertas: number;
+  fallas_graves: number;
+  fallas_total: number;
+  bultos: number;
+  ultimo_movimiento: string | null;
+  estado_control: 'sin_empezar' | 'en_proceso' | 'con_fallas' | 'embalado';
+};

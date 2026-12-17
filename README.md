@@ -48,6 +48,7 @@ Stack: Next.js + Supabase + Vercel. La especificación completa está en el docu
 26. `supabase/migrations/0032_stock_descuento_automatico.sql` — stock que se descuenta solo: los productos marcados «Se descuenta solo» (sillas y taburetes Cesca, bases, módulos) bajan con cada venta, cargada en la app, desde Tienda Nube o por el asistente
 27. `supabase/migrations/0033_costos_y_cuentas_corrientes.sql` — costo total de cada pedido (suma de lo que cobra cada proveedor) y cuenta corriente con cada proveedor (pedidos con costo menos pagos)
 28. `supabase/importaciones/2026-12_costos_huber.sql` — completa el costo de los pedidos que no tienen precios de proveedores con la columna COSTO de la planilla Huber
+29. `supabase/migrations/0034_embalaje_calidad.sql` — embalaje y control de calidad: cada mesa se revisa (armado, estabilidad, funcionamiento, vidrio…), las fallas quedan registradas con foto y tarea para quien vendió, y al embalar la última mesa el pedido pasa solo a «Embalada»
 
 ## Variables en Vercel (Settings → Environment Variables)
 

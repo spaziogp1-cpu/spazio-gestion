@@ -1315,3 +1315,79 @@ input.formula { font-size: 16px; }
 .tabla-semana tbody tr:first-child td { border-top: 0; }
 .tabla-semana tfoot td { border-top: 2px solid var(--line); }
 .tabla-semana th { white-space: nowrap; }
+
+/* ---------- Embalaje y control de calidad ----------
+   Pensado para el celular del taller: botones de 52 px, textos grandes y pocos pasos. */
+.emb-chip-sin_empezar, .emb-chip-pendiente { background: var(--c-gris-bg); color: var(--c-gris-tx); --etapa: var(--c-gris); }
+.emb-chip-en_proceso, .emb-chip-en_revision { background: var(--c-amarillo-bg); color: var(--c-amarillo-tx); --etapa: #c9a800; }
+.emb-chip-con_fallas, .emb-chip-con_falla { background: var(--c-rojo-bg); color: var(--c-rojo-tx); --etapa: var(--c-rojo); }
+.emb-chip-aprobada { background: var(--c-azul-bg); color: var(--c-azul-tx); --etapa: var(--c-azul); }
+.emb-chip-embalado, .emb-chip-embalada { background: var(--c-verde-bg); color: var(--c-verde-tx); --etapa: var(--c-verde); }
+
+.emb-bandeja { display: flex; flex-direction: column; gap: 10px; }
+.emb-tarjeta { display: block; padding: 14px 16px; color: inherit; text-decoration: none; transition: border-color var(--t-1) var(--ease), scale var(--t-1) var(--ease); }
+.emb-tarjeta:active { scale: 0.99; }
+.emb-tarjeta:hover { border-color: var(--line-strong); }
+.emb-tarjeta-falla { border-color: color-mix(in srgb, var(--danger-fill) 45%, transparent); }
+.emb-tarjeta-arriba { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.emb-numero { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+.emb-cliente { font-size: 17px; font-weight: 650; margin-top: 2px; }
+.emb-productos { color: var(--ink-2); font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
+.emb-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink-2); margin-top: 8px; }
+.emb-urgente { color: var(--danger); font-weight: 700; }
+.emb-etiquetas { margin-top: 8px; gap: 6px; }
+.emb-progreso { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.emb-progreso-pista { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.emb-progreso-pista > span { display: block; height: 100%; background: var(--ok-fill); border-radius: 4px; transition: width var(--t-3) var(--ease); }
+.emb-progreso-grande .emb-progreso-pista { height: 12px; border-radius: 6px; }
+
+.emb-mesa { overflow: hidden; border-left: 4px solid var(--etapa, var(--line)); }
+.emb-mesa-pendiente { --etapa: var(--line-strong); }
+.emb-mesa-en_revision { --etapa: #c9a800; }
+.emb-mesa-con_falla { --etapa: var(--danger-fill); }
+.emb-mesa-aprobada { --etapa: var(--accent); }
+.emb-mesa-embalada { --etapa: var(--ok-fill); }
+.emb-mesa-cabecera {
+  appearance: none; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  width: 100%; min-height: 64px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.emb-mesa-nombre { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.emb-mesa-nombre strong { font-size: 17px; text-transform: capitalize; }
+.emb-mesa-cuerpo { border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+
+.emb-checks { display: flex; flex-direction: column; gap: 8px; }
+.emb-check { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.emb-check-ok { border-color: color-mix(in srgb, var(--ok-fill) 45%, transparent); background: var(--ok-soft); }
+.emb-check-falla { border-color: color-mix(in srgb, var(--danger-fill) 45%, transparent); background: var(--danger-soft); }
+.emb-check-txt { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; min-width: 0; }
+.emb-check-txt strong { font-size: 16px; }
+.emb-check-botones { display: flex; gap: 8px; flex: 0 0 auto; }
+.emb-si, .emb-no, .emb-btn { min-height: 52px; padding: 0 18px; font-size: 16px; border-radius: var(--r-lg); }
+.emb-si[aria-pressed='true'] { background: var(--ok-fill); border-color: var(--ok-fill); color: #fff; }
+.emb-no[aria-pressed='true'] { background: var(--danger-solid, var(--danger-fill)); border-color: var(--danger-fill); color: #fff; }
+.emb-btn-grande { min-height: 56px; font-size: 17px; margin-top: 14px; border-radius: var(--r-lg); }
+
+.emb-tilde { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-md); cursor: pointer; font-size: 16px; font-weight: 550; }
+.emb-tilde input { width: 26px; height: 26px; flex-shrink: 0; }
+.emb-tilde-on { border-color: color-mix(in srgb, var(--ok-fill) 45%, transparent); background: var(--ok-soft); }
+.emb-bultos { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.emb-bultos .etiqueta { flex: 1; font-size: 16px; }
+.emb-bultos .emb-btn { width: 52px; padding: 0; font-size: 22px; }
+.emb-bultos-n { min-width: 36px; text-align: center; font-size: 22px; font-weight: 700; }
+
+.emb-falla-form { flex-basis: 100%; display: flex; flex-direction: column; gap: 10px; padding: 12px; margin-top: 4px; border-radius: var(--r-md); background: var(--surface-2); }
+.emb-fallas { display: flex; flex-direction: column; gap: 8px; }
+.emb-falla { padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line); border-left-width: 4px; }
+.emb-falla-abierta { border-left-color: var(--warn-fill); }
+.emb-falla-abierta.emb-gravedad-grave { border-left-color: var(--danger-fill); background: var(--danger-soft); }
+.emb-falla-resuelta { border-left-color: var(--ok-fill); opacity: 0.8; }
+.emb-fotos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.emb-foto { width: 64px; height: 64px; border-radius: var(--r-sm); background: var(--surface-2) center / cover no-repeat; border: 1px solid var(--line); }
+
+.emb-totales { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 700px) { .emb-totales { grid-template-columns: repeat(4, 1fr); } }
+.emb-total-n { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.emb-admin-fila { border-bottom: 1px solid var(--line); }
+.emb-admin-fila:last-child { border-bottom: 0; }
+.emb-admin-link { display: block; padding: 12px 18px; color: inherit; text-decoration: none; }
+.emb-admin-link:hover { background: var(--surface-2); }

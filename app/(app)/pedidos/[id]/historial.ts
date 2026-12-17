@@ -46,6 +46,8 @@ const ENTIDAD: Record<string, string> = {
   archivos: 'un archivo',
   pedidos_proveedor: 'un pedido a proveedor',
   tareas: 'una tarea',
+  controles_calidad: 'una mesa (control y embalaje)',
+  fallas_calidad: 'una falla de calidad',
 };
 
 function valor(campo: string, v: string | null): string {
@@ -55,7 +57,7 @@ function valor(campo: string, v: string | null): string {
   if (campo === 'envio') return nombreDe(ENVIOS, v);
   if (campo === 'tipo_venta') return nombreDe(TIPOS_VENTA, v);
   if (campo === 'tipo') return nombreDe(TIPOS_PAGO, v);
-  if (campo === 'estado') return ({ pedido: 'pedido', recibido: 'recibido', cancelado: 'cancelado', pendiente: 'pendiente', en_curso: 'en curso', bloqueada: 'trabada', hecha: 'hecha' } as Record<string, string>)[v] ?? v;
+  if (campo === 'estado') return ({ pedido: 'pedido', recibido: 'recibido', cancelado: 'cancelado', pendiente: 'pendiente', en_curso: 'en curso', bloqueada: 'trabada', hecha: 'hecha', en_revision: 'revisando', con_falla: 'con falla', aprobada: 'aprobada', embalada: 'embalada', abierta: 'abierta', resuelta: 'resuelta' } as Record<string, string>)[v] ?? v;
   if (campo.startsWith('hora')) return v.slice(0, 5);
   if (campo.startsWith('fecha') || campo === 'vencimiento') return fechaCorta(v);
   if (['total', 'precio_envio_cliente', 'precio', 'monto', 'costo_planilla'].includes(campo)) return plata(v);
@@ -83,4 +85,9 @@ export function textoEvento(ev: Evento): string {
 }
 
 // Cambios internos que no aportan al historial.
-export const CAMPOS_OCULTOS = new Set(['completada_en', 'bloqueo', 'orden', 'creado_por', 'subido_por']);
+export const CAMPOS_OCULTOS = new Set([
+  'completada_en', 'bloqueo', 'orden', 'creado_por', 'subido_por',
+  // Embalaje: lo que cuenta es el cambio de estado, el resto está en la pantalla del control.
+  'checks', 'checks_embalaje', 'bultos', 'revisado_por', 'revisado_en', 'embalado_por', 'embalado_en',
+  'resolucion', 'resuelta_por', 'resuelta_en', 'tarea_id', 'control_id', 'falla_id',
+]);

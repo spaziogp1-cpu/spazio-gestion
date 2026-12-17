@@ -5,11 +5,12 @@ import { notFound } from 'next/navigation';
 import { IconoVolver, IconoWhatsApp } from '@/components/iconos';
 import { ChipEtapa } from '@/components/pedido-fila';
 import { CANALES, ENVIOS, ETAPAS, TIPOS_PAGO, TIPOS_VENTA, nombreDe } from '@/lib/constantes';
+import { CATEGORIAS_FALLA, NOMBRE_ESTADO_PEDIDO, estadoPedido } from '@/lib/embalaje';
 import { fechaCorta, fechaHora, fechaLarga, relativo } from '@/lib/fechas';
 import { linkWhatsApp, plata } from '@/lib/formato';
 import { leerReglaPlazo } from '@/lib/parametros';
 import { miembroActual } from '@/lib/sesion';
-import type { Archivo, Cliente, Comentario, Evento, Item, Pago, PedidoCosto, PedidoProveedor, PedidoResumen, Proveedor, Tarea } from '@/lib/tipos';
+import type { Archivo, Cliente, Comentario, EmbalajeResumen, Evento, FallaCalidad, Item, Pago, PedidoCosto, PedidoProveedor, PedidoResumen, Proveedor, Tarea } from '@/lib/tipos';
 import { FilaProveedor, NuevoPedidoProveedor } from './proveedores-pedido';
 import { ListaTareas, NuevaTarea } from '@/components/tareas';
 import { CAMPOS_OCULTOS, autorEvento, textoEvento } from './historial';
@@ -35,7 +36,7 @@ export default async function FichaPedido({
   const { miembro, supabase } = await miembroActual();
 
   // Todo de una vez: el cliente se trae a través del pedido para no esperar a tener su id.
-  const [pR, clienteR, itemsR, pagosR, comentariosR, archivosR, eventosR, equipoR, provR, ppR, plazo, tareasR, remitoR, entregaR, costoR] = await Promise.all([
+  const [pR, clienteR, itemsR, pagosR, comentariosR, archivosR, eventosR, equipoR, provR, ppR, plazo, tareasR, remitoR, entregaR, costoR, embalajeR, fallasR] = await Promise.all([
     supabase.from('pedidos_resumen').select('*').eq('id', id).maybeSingle(),
     supabase.from('pedidos').select('cliente:clientes(*)').eq('id', id).maybeSingle(),
     supabase.from('pedido_items').select('*').eq('pedido_id', id).order('orden').order('creado_en'),
@@ -59,6 +60,9 @@ export default async function FichaPedido({
       .maybeSingle(),
     // Costo total (migración 0033); si no está, se calcula con lo cargado acá.
     supabase.from('pedidos_costos').select('*').eq('pedido_id', id).maybeSingle(),
+    // Embalaje y control de calidad (migración 0034); si no está, no se muestra.
+    supabase.from('embalaje_resumen').select('*').eq('pedido_id', id).maybeSingle(),
+    supabase.from('fallas_calidad').select('id, categoria, gravedad, descripcion').eq('pedido_id', id).eq('estado', 'abierta').order('creado_en'),
   ]);
   if (!pR.data) notFound();
   const p = pR.data as PedidoResumen;
@@ -109,6 +113,10 @@ export default async function FichaPedido({
   const wa = linkWhatsApp(cliente?.telefono);
   const nombrePorEmail = new Map(equipo.map((m) => [m.email.toLowerCase(), m.nombre]));
   const terminado = p.etapa === 'entregado' || p.etapa === 'cancelado';
+  const embalaje = embalajeR.error ? null : (embalajeR.data as EmbalajeResumen | null);
+  const estadoEmbalaje = embalaje ? estadoPedido(embalaje) : 'sin_empezar';
+  const fallasAbiertas = (fallasR.data ?? []) as Pick<FallaCalidad, 'id' | 'categoria' | 'gravedad' | 'descripcion'>[];
+  const mostrarEmbalaje = !embalajeR.error && p.etapa !== 'cancelado' && (['lista', 'embalada', 'envio_coordinado', 'entregado'].includes(p.etapa) || (embalaje?.controles ?? 0) > 0);
 
   return (
     <>
@@ -333,6 +341,39 @@ export default async function FichaPedido({
               <FormPago pedidoId={p.id} saldo={Number(p.saldo)} formaPago={p.forma_pago} />
             </div>
           </section>
+
+          {mostrarEmbalaje && (
+            <section className="card">
+              <div className="card-titulo">
+                <h2>Control y embalaje</h2>
+                <span className={`chip emb-chip-${estadoEmbalaje}`}>{NOMBRE_ESTADO_PEDIDO[estadoEmbalaje]}</span>
+              </div>
+              <div className="seccion">
+                <p className="small" style={{ margin: 0 }}>
+                  {embalaje?.aprobadas ?? 0} de {embalaje?.unidades ?? 0} revisadas · {embalaje?.embaladas ?? 0} embaladas
+                  {embalaje?.bultos ? ` · ${embalaje.bultos} ${embalaje.bultos === 1 ? 'bulto' : 'bultos'}` : ''}
+                </p>
+                {fallasAbiertas.length > 0 && (
+                  <ul className="lista" style={{ marginTop: 8 }}>
+                    {fallasAbiertas.map((f) => (
+                      <li key={f.id} className="small" style={{ color: 'var(--danger)', padding: '2px 0' }}>
+                        {CATEGORIAS_FALLA.find((c) => c.id === f.categoria)?.nombre ?? f.categoria}
+                        {f.gravedad === 'grave' ? ' (grave)' : ''}: {f.descripcion}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {['envio_coordinado', 'entregado'].includes(p.etapa) && estadoEmbalaje !== 'embalado' && (
+                  <p className="xs" style={{ color: 'var(--warn)', fontWeight: 600, margin: '8px 0 0' }}>
+                    {p.etapa === 'entregado' ? 'Se entregó sin terminar el control.' : 'Está coordinado para entregar y el control no está terminado.'}
+                  </p>
+                )}
+                <Link href={`/embalaje/${p.id}`} className="btn btn-chico" style={{ marginTop: 10 }}>
+                  Abrir control
+                </Link>
+              </div>
+            </section>
+          )}
 
           <section className="card">
             <div className="card-titulo">
