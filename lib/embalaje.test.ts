@@ -72,3 +72,18 @@ test('bandeja: en fabricación, fabricadas y embaladas', () => {
   assert.equal(entraEnBandeja({ etapa: 'senado' }), false);
   assert.equal(entraEnBandeja({ etapa: 'envio_coordinado' }), false);
 });
+
+test('buscador de la bandeja', async () => {
+  const { coincideBusqueda } = await import('./embalaje');
+  const t = '#542 Martina López mesa ratona lucero 160 x 90 gris 10mm Palermo';
+  assert.equal(coincideBusqueda(t, ''), true);
+  assert.equal(coincideBusqueda(t, '542'), true);
+  assert.equal(coincideBusqueda(t, '#542'), true);
+  assert.equal(coincideBusqueda(t, '42'), false);
+  assert.equal(coincideBusqueda(t, 'lopez'), true);
+  assert.equal(coincideBusqueda(t, 'LUCERO gris'), true);
+  assert.equal(coincideBusqueda(t, '160x90'), true);
+  assert.equal(coincideBusqueda(t, '160 X 90'), true);
+  assert.equal(coincideBusqueda(t, '160'), true);
+  assert.equal(coincideBusqueda(t, 'lucero bronce'), false);
+});
