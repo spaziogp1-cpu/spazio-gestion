@@ -1394,3 +1394,7 @@ input.formula { font-size: 16px; }
 .emb-btn-problema { color: var(--danger); border-color: color-mix(in srgb, var(--danger-fill) 40%, transparent); white-space: normal; text-align: center; line-height: 1.25; padding-block: 8px; margin-top: 8px; }
 .emb-mesa-cuerpo textarea { margin-top: 6px; min-height: 64px; }
 div.emb-mesa-cabecera { cursor: default; }
+.emb-buscador { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 8px 0; margin: -8px 0 8px; background: var(--bg); }
+.emb-buscador input[type='search'] { min-height: 52px; font-size: 17px; border-radius: var(--r-lg); padding-left: 16px; }
+.emb-buscador-limpiar { position: absolute; right: 6px; min-height: 40px; width: 40px; padding: 0; font-size: 16px; }
+button.filtro { font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; }

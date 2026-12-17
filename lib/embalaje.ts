@@ -163,3 +163,39 @@ export function describirItem(it: {
     detalle: [it.medidas, it.color, it.material, it.tapa && `tapa ${it.tapa}`, it.puntas && `puntas ${it.puntas}`].filter(Boolean).join(' · '),
   };
 }
+
+// ---------------------------------------------------------------------
+// Buscador de la bandeja: número, cliente, modelo, medida, color…
+// Sin acentos ni mayúsculas; "160 x 90", "160X90" y "160x90" son lo mismo;
+// cada palabra tiene que aparecer en algún lado ("lucero gris 160").
+// ---------------------------------------------------------------------
+export function normalizarBusqueda(t: string): string {
+  return t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/(\d)\s*[x×*]\s*(?=\d)/g, '$1x')
+    .replace(/[#,;·]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function coincideBusqueda(textoIndexado: string, consulta: string): boolean {
+  const q = normalizarBusqueda(consulta);
+  if (!q) return true;
+  const base = normalizarBusqueda(textoIndexado);
+  return q.split(' ').every((palabra) => {
+    // Un número solo también encuentra el número de pedido exacto ("542" → #542).
+    if (/^\d+$/.test(palabra)) return new RegExp(`(^|[^\\d])${palabra}`).test(base);
+    return base.includes(palabra);
+  });
+}
+
+// Pestañas de la bandeja.
+export const VISTAS_BANDEJA = [
+  { id: 'trabajar', nombre: 'Para embalar' },
+  { id: 'fabricando', nombre: 'En fabricación' },
+  { id: 'fallas', nombre: 'Con problemas' },
+  { id: 'listos', nombre: 'Embalados' },
+] as const;
+export type VistaBandeja = (typeof VISTAS_BANDEJA)[number]['id'];
