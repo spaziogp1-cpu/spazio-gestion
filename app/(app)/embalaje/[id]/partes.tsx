@@ -6,7 +6,7 @@ import { CATEGORIAS_FALLA, GRAVEDADES, NOMBRE_ESTADO_CONTROL } from '@/lib/embal
 import { fechaHora } from '@/lib/fechas';
 import { createClient } from '@/lib/supabase/client';
 import type { ControlCalidad, FallaCalidad } from '@/lib/tipos';
-import { confirmarEmbalada, embalarTodo, reabrirControl, registrarFoto, reportarFalla, resolverFalla, type Resultado } from '../actions';
+import { confirmarEmbalada, embalarTodo, marcarFabricado, reabrirControl, registrarFoto, reportarFalla, resolverFalla, type Resultado } from '../actions';
 
 export type Foto = { id: string; nombre: string; url: string | null; control_id: string | null; falla_id: string | null };
 
@@ -203,6 +203,29 @@ export function MesaControl({
         )}
         <Mensaje r={resultado} />
       </div>
+    </section>
+  );
+}
+
+// El pedido sigue "En fabricación": quien está en el taller avisa que ya se terminó.
+export function MarcarFabricado({ pedidoId, productos, proveedores }: { pedidoId: string; productos: string; proveedores: string }) {
+  const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [pendiente, iniciar] = useTransition();
+  return (
+    <section className="card card-pad" style={{ marginBottom: 14 }}>
+      <div className="etiqueta">Todavía figura en fabricación</div>
+      <p className="small" style={{ margin: '4px 0 0' }}>{productos || 'Sin productos cargados'}</p>
+      {proveedores && <p className="xs faint" style={{ margin: '2px 0 0' }}>{proveedores}</p>}
+      <p className="small quiet" style={{ margin: '8px 0 0' }}>Si ya está terminado, marcalo y después embalá las mesas.</p>
+      <button
+        type="button"
+        className="btn btn-primario btn-bloque emb-btn-grande"
+        disabled={pendiente}
+        onClick={() => confirm('¿Confirmás que este pedido ya está fabricado?') && iniciar(async () => setResultado(await marcarFabricado(pedidoId)))}
+      >
+        {pendiente ? 'Guardando…' : '✓ Ya está fabricado'}
+      </button>
+      <Mensaje r={resultado} />
     </section>
   );
 }

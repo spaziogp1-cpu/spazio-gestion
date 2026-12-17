@@ -292,6 +292,18 @@ export async function embalarTodo(pedidoId: string): Promise<Resultado> {
   return { ok: conProblema.size ? 'Embaladas. Quedan mesas con problemas.' : 'Embaladas' };
 }
 
+// Quien está en el taller ve que se terminó: el pedido pasa de "En fabricación" a "Fabricada".
+export async function marcarFabricado(pedidoId: string): Promise<Resultado> {
+  const { supabase } = await miembroActual();
+  const { data: ped } = await supabase.from('pedidos').select('etapa').eq('id', pedidoId).maybeSingle();
+  if (!ped) return { error: 'No se encontró el pedido.' };
+  if (ped.etapa !== 'en_fabricacion' && ped.etapa !== 'senado') return { ok: 'Ya estaba fabricado' };
+  const r = await cambiarEtapa(pedidoId, 'lista');
+  if (r.error) return { error: r.error };
+  refrescar(pedidoId);
+  return { ok: 'Listo: pasó a Fabricada. Ahora revisá y embalá las mesas.' };
+}
+
 // ---------------------------------------------------------------------
 // Fotos (van a la tabla de archivos del pedido, marcadas con la mesa o la falla)
 // ---------------------------------------------------------------------

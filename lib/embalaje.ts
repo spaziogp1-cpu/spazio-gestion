@@ -141,10 +141,11 @@ export function pasaAEmbalada(etapa: string, c: { unidades: number; embaladas: n
   return ['senado', 'en_fabricacion', 'lista'].includes(etapa) && c.unidades > 0 && c.embaladas >= c.unidades && c.fallas_abiertas === 0;
 }
 
-// Pedidos que aparecen en la bandeja del operario: los que están en "Fabricada" (para embalar)
-// y los "Embalada", que siguen a mano por si hay que corregir algo hasta que se coordina la entrega.
+// Pedidos que aparecen en la bandeja del operario: "En fabricación" (para avisar que se terminaron),
+// "Fabricada" (para embalar) y "Embalada", que siguen a mano hasta que se coordina la entrega.
+export const ETAPAS_BANDEJA = ['en_fabricacion', 'lista', 'embalada'];
 export function entraEnBandeja(p: { etapa: string }): boolean {
-  return p.etapa === 'lista' || p.etapa === 'embalada';
+  return ETAPAS_BANDEJA.includes(p.etapa);
 }
 
 // Cómo se nombra una mesa en pantalla: "mesa ratona lucero" y "160x90 · gris · 10mm".

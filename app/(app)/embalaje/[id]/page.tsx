@@ -8,7 +8,7 @@ import { NOMBRE_ESTADO_PEDIDO, describirItem, estadoPedido } from '@/lib/embalaj
 import { fechaCorta } from '@/lib/fechas';
 import { miembroActual } from '@/lib/sesion';
 import type { ControlCalidad, EmbalajeResumen, FallaCalidad, Item, PedidoResumen } from '@/lib/tipos';
-import { EmbalarTodo, ListaFallas, MesaControl, type Foto } from './partes';
+import { EmbalarTodo, ListaFallas, MarcarFabricado, MesaControl, type Foto } from './partes';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -119,15 +119,19 @@ export default async function EmbalajePedido({ params }: { params: Promise<{ id:
 
       {estado === 'embalado' && (
         <p className="aviso aviso-ok" style={{ marginBottom: 12 }}>
-          Todo embalado y sin fallas. {p.etapa === 'embalada' ? 'El pedido ya figura como Embalada.' : ''}
+          Todo embalado y sin problemas: listo para {p.envio === 'retira' ? 'que lo retiren' : 'el envío'}.
         </p>
+      )}
+
+      {(p.etapa === 'en_fabricacion' || p.etapa === 'senado') && (
+        <MarcarFabricado pedidoId={p.id} productos={p.productos} proveedores={p.prov_resumen} />
       )}
 
       {controles.length === 0 && !preparado.error && <div className="card vacio">Este pedido no tiene productos cargados.</div>}
 
-      {listasParaTodo > 1 && <EmbalarTodo pedidoId={p.id} cuantas={listasParaTodo} />}
+      {p.etapa !== 'en_fabricacion' && p.etapa !== 'senado' && listasParaTodo > 1 && <EmbalarTodo pedidoId={p.id} cuantas={listasParaTodo} />}
 
-      <div className="col">
+      <div className="col" hidden={p.etapa === 'en_fabricacion' || p.etapa === 'senado'}>
         {controles.map((c) => {
           const it = items.find((x) => x.id === c.item_id);
           const d = it ? describirItem(it) : { titulo: 'Producto', detalle: '' };
