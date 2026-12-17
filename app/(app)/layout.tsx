@@ -1,7 +1,9 @@
 import { AvisosEnVivo } from '@/components/avisos-en-vivo';
 import { BotonBuscar } from '@/components/boton-buscar';
 import { Buscador } from '@/components/buscador';
-import { Sidebar, TabBar } from '@/components/navegacion';
+import { Sidebar, SoloEmbalaje, TabBar } from '@/components/navegacion';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { miembroActual } from '@/lib/sesion';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -12,18 +14,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .eq('usuario_id', miembro.id)
     .is('leida_en', null);
   const avisos = count ?? 0;
+  const soloEmbalaje = miembro.rol === 'embalaje';
+  if (soloEmbalaje) {
+    const ruta = (await headers()).get('x-ruta') ?? '';
+    if (!ruta.startsWith('/embalaje') || ruta.startsWith('/embalaje/control')) redirect('/embalaje');
+  }
   return (
     <div className="shell">
-      <Sidebar nombre={miembro.nombre} avisos={avisos} />
+      <Sidebar nombre={miembro.nombre} avisos={avisos} rol={miembro.rol} />
       <main className="main">
         <div className="contenido">
-          <BotonBuscar className="buscar-movil" />
+          {!soloEmbalaje && <BotonBuscar className="buscar-movil" />}
           {children}
         </div>
       </main>
-      <TabBar avisos={avisos} />
+      <TabBar avisos={avisos} rol={miembro.rol} />
       <AvisosEnVivo usuarioId={miembro.id} />
-      <Buscador />
+      {soloEmbalaje ? <SoloEmbalaje /> : <Buscador />}
     </div>
   );
 }

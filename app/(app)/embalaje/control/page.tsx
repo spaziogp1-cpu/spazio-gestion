@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { IconoVolver } from '@/components/iconos';
 import { ChipEtapa } from '@/components/pedido-fila';
 import { ENVIOS, nombreDe } from '@/lib/constantes';
@@ -12,7 +13,8 @@ export const metadata: Metadata = { title: 'Control antes de entregar' };
 
 // Estado real de cada pedido antes de entregarlo: controles hechos, observaciones y fallas pendientes.
 export default async function ControlAdministracion() {
-  const { supabase } = await miembroActual();
+  const { miembro, supabase } = await miembroActual();
+  if (miembro.rol === 'embalaje') redirect('/embalaje');
 
   const { data } = await supabase
     .from('pedidos_resumen')

@@ -8,7 +8,7 @@ import { NOMBRE_ESTADO_PEDIDO, describirItem, estadoPedido } from '@/lib/embalaj
 import { fechaCorta } from '@/lib/fechas';
 import { miembroActual } from '@/lib/sesion';
 import type { ControlCalidad, EmbalajeResumen, FallaCalidad, Item, PedidoResumen } from '@/lib/tipos';
-import { ListaFallas, MesaControl, type Foto } from './partes';
+import { EmbalarTodo, ListaFallas, MarcarFabricado, MesaControl, type Foto } from './partes';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function EmbalajePedido({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const { supabase } = await miembroActual();
+  const { miembro, supabase } = await miembroActual();
+  const operario = miembro.rol === 'embalaje';
 
   // Crea los controles que falten (uno por mesa). Si la migración no está, se avisa abajo.
   const preparado = await supabase.rpc('embalaje_preparar', { p_pedido: id });
@@ -59,7 +60,8 @@ export default async function EmbalajePedido({ params }: { params: Promise<{ id:
   const cuantasPorItem = new Map(items.map((it) => [it.id, it.cantidad]));
   const estado = resumen ? estadoPedido(resumen) : 'sin_empezar';
   const direccion = p.direccion_entrega ?? [cliente?.direccion, cliente?.localidad].filter(Boolean).join(', ');
-  const primeraAbierta = controles.find((c) => c.estado !== 'embalada')?.id;
+  const conProblema = new Set(fallas.filter((f) => f.estado === 'abierta').map((f) => f.control_id));
+  const listasParaTodo = controles.filter((c) => c.estado !== 'embalada' && !conProblema.has(c.id)).length;
 
   return (
     <>
@@ -83,9 +85,11 @@ export default async function EmbalajePedido({ params }: { params: Promise<{ id:
             {direccion ? ` · ${direccion}` : ''}
           </p>
         </div>
-        <Link href={`/pedidos/${p.id}`} className="btn btn-chico btn-fantasma">
-          Ver pedido
-        </Link>
+        {!operario && (
+          <Link href={`/pedidos/${p.id}`} className="btn btn-chico btn-fantasma">
+            Ver pedido
+          </Link>
+        )}
       </div>
 
       {preparado.error && (
@@ -115,13 +119,19 @@ export default async function EmbalajePedido({ params }: { params: Promise<{ id:
 
       {estado === 'embalado' && (
         <p className="aviso aviso-ok" style={{ marginBottom: 12 }}>
-          Todo embalado y sin fallas. {p.etapa === 'embalada' ? 'El pedido ya figura como Embalada.' : ''}
+          Todo embalado y sin problemas: listo para {p.envio === 'retira' ? 'que lo retiren' : 'el envío'}.
         </p>
+      )}
+
+      {(p.etapa === 'en_fabricacion' || p.etapa === 'senado') && (
+        <MarcarFabricado pedidoId={p.id} productos={p.productos} proveedores={p.prov_resumen} />
       )}
 
       {controles.length === 0 && !preparado.error && <div className="card vacio">Este pedido no tiene productos cargados.</div>}
 
-      <div className="col">
+      {p.etapa !== 'en_fabricacion' && p.etapa !== 'senado' && listasParaTodo > 1 && <EmbalarTodo pedidoId={p.id} cuantas={listasParaTodo} />}
+
+      <div className="col" hidden={p.etapa === 'en_fabricacion' || p.etapa === 'senado'}>
         {controles.map((c) => {
           const it = items.find((x) => x.id === c.item_id);
           const d = it ? describirItem(it) : { titulo: 'Producto', detalle: '' };
@@ -136,16 +146,15 @@ export default async function EmbalajePedido({ params }: { params: Promise<{ id:
               fallas={fallas.filter((f) => f.control_id === c.id)}
               fotos={fotos}
               nombres={nombres}
-              abiertoInicial={c.id === primeraAbierta || c.estado === 'con_falla'}
             />
           );
         })}
       </div>
 
-      {fallas.length > 0 && (
+      {!operario && fallas.length > 0 && (
         <section className="card" style={{ marginTop: 16 }}>
           <div className="card-titulo">
-            <h2>Fallas del pedido</h2>
+            <h2>Problemas avisados</h2>
             <span className="quiet small">{fallas.filter((f) => f.estado === 'abierta').length} abiertas</span>
           </div>
           <div className="seccion">

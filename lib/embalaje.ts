@@ -62,7 +62,7 @@ export function categoriaSugerida(punto: string): string {
 export const NOMBRE_ESTADO_CONTROL: Record<EstadoControl, string> = {
   pendiente: 'Sin revisar',
   en_revision: 'Revisando',
-  con_falla: 'Con falla',
+  con_falla: 'Con problema',
   aprobada: 'Aprobada',
   embalada: 'Embalada',
 };
@@ -70,7 +70,7 @@ export const NOMBRE_ESTADO_CONTROL: Record<EstadoControl, string> = {
 export const NOMBRE_ESTADO_PEDIDO: Record<EstadoPedidoControl, string> = {
   sin_empezar: 'Sin empezar',
   en_proceso: 'En proceso',
-  con_fallas: 'Con fallas',
+  con_fallas: 'Con problemas',
   embalado: 'Embalado',
 };
 
@@ -141,13 +141,11 @@ export function pasaAEmbalada(etapa: string, c: { unidades: number; embaladas: n
   return ['senado', 'en_fabricacion', 'lista'].includes(etapa) && c.unidades > 0 && c.embaladas >= c.unidades && c.fallas_abiertas === 0;
 }
 
-// Pedidos que aparecen en la bandeja del operario.
-// Fabricada: lista para armar. En fabricación: solo si ya llegó todo de los proveedores.
-// Embalada: sigue a mano por si hay que corregir algo hasta que se coordina la entrega.
-export function entraEnBandeja(p: { etapa: string; prov_pendientes: number; prov_recibidos: number }): boolean {
-  if (p.etapa === 'lista' || p.etapa === 'embalada') return true;
-  if (p.etapa === 'en_fabricacion') return p.prov_pendientes === 0 && p.prov_recibidos > 0;
-  return false;
+// Pedidos que aparecen en la bandeja del operario: "En fabricación" (para avisar que se terminaron),
+// "Fabricada" (para embalar) y "Embalada", que siguen a mano hasta que se coordina la entrega.
+export const ETAPAS_BANDEJA = ['en_fabricacion', 'lista', 'embalada'];
+export function entraEnBandeja(p: { etapa: string }): boolean {
+  return ETAPAS_BANDEJA.includes(p.etapa);
 }
 
 // Cómo se nombra una mesa en pantalla: "mesa ratona lucero" y "160x90 · gris · 10mm".

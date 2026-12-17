@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { BotonBuscar } from './boton-buscar';
 import { Marca } from './marca';
 import { SelectorTema } from './tema';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import {
   IconoAjustes,
   IconoAvisos,
@@ -54,18 +55,28 @@ function activo(path: string, href: string) {
   return path === href || path.startsWith(href + '/');
 }
 
-export function Sidebar({ nombre, avisos }: { nombre: string; avisos: number }) {
+// Quien tiene el rol "embalaje" solo ve la sección Embalaje.
+export function seccionesPara(rol: string) {
+  return rol === 'embalaje' ? SECCIONES.filter((s) => s.href === '/embalaje') : SECCIONES;
+}
+
+export function Sidebar({ nombre, avisos, rol = 'equipo' }: { nombre: string; avisos: number; rol?: string }) {
   const path = usePathname();
+  const soloEmbalaje = rol === 'embalaje';
   return (
     <nav className="sidebar" aria-label="Principal">
-      <Link href="/" className="marca" aria-label="Spazio Gestión, Mi día">
+      <Link href={soloEmbalaje ? '/embalaje' : '/'} className="marca" aria-label="Spazio Gestión">
         <Marca alto={38} />
       </Link>
-      <Link href="/pedidos/nuevo" className="btn btn-primario">
-        <IconoMas /> Nuevo pedido
-      </Link>
-      <BotonBuscar />
-      {SECCIONES.map(({ href, nombre, Icono }) => (
+      {!soloEmbalaje && (
+        <>
+          <Link href="/pedidos/nuevo" className="btn btn-primario">
+            <IconoMas /> Nuevo pedido
+          </Link>
+          <BotonBuscar />
+        </>
+      )}
+      {seccionesPara(rol).map(({ href, nombre, Icono }) => (
         <Link key={href} href={href} className="navlink" aria-current={activo(path, href) ? 'page' : undefined}>
           <Icono className="navlink-icono" />
           <span className="navlink-txt">{nombre}</span>
@@ -88,8 +99,19 @@ export function Sidebar({ nombre, avisos }: { nombre: string; avisos: number }) 
 
 const EN_BARRA = ['/', '/pedidos', '/tareas'];
 
-export function TabBar({ avisos }: { avisos: number }) {
+export function TabBar({ avisos, rol = 'equipo' }: { avisos: number; rol?: string }) {
   const path = usePathname();
+  if (rol === 'embalaje')
+    return (
+      <nav className="tabbar" aria-label="Principal">
+        <Link href="/embalaje" className="tab" aria-current={activo(path, '/embalaje') ? 'page' : undefined}>
+          <IconoEmbalaje /> Embalaje
+        </Link>
+        <form action="/auth/salir" method="post" className="tab" style={{ margin: 0 }}>
+          <button className="btn btn-texto btn-chico">Salir</button>
+        </form>
+      </nav>
+    );
   const enMas = !EN_BARRA.some((h) => activo(path, h)) && path !== '/pedidos/nuevo';
   return (
     <nav className="tabbar" aria-label="Principal">
@@ -111,4 +133,16 @@ export function TabBar({ avisos }: { avisos: number }) {
       </Link>
     </nav>
   );
+}
+
+// Si alguien con rol "embalaje" llega a otra pantalla (por un link viejo, el historial…), vuelve a Embalaje.
+// La pantalla de administración del embalaje tampoco es para ese rol.
+export function SoloEmbalaje() {
+  const path = usePathname();
+  const router = useRouter();
+  const permitido = path.startsWith('/embalaje') && !path.startsWith('/embalaje/control');
+  useEffect(() => {
+    if (!permitido) router.replace('/embalaje');
+  }, [permitido, router]);
+  return null;
 }

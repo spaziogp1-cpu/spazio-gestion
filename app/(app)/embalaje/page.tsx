@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ChipEtapa } from '@/components/pedido-fila';
 import { ENVIOS, nombreDe } from '@/lib/constantes';
-import { NOMBRE_ESTADO_PEDIDO, entraEnBandeja, estadoPedido } from '@/lib/embalaje';
+import { ETAPAS_BANDEJA, NOMBRE_ESTADO_PEDIDO, entraEnBandeja, estadoPedido } from '@/lib/embalaje';
 import { diasEntre, fechaCorta, hoyAR } from '@/lib/fechas';
 import { miembroActual } from '@/lib/sesion';
 import type { EmbalajeResumen, PedidoResumen } from '@/lib/tipos';
@@ -10,8 +10,9 @@ import type { EmbalajeResumen, PedidoResumen } from '@/lib/tipos';
 export const metadata: Metadata = { title: 'Embalaje' };
 
 const VISTAS = [
-  { id: 'trabajar', nombre: 'Para trabajar' },
-  { id: 'fallas', nombre: 'Con fallas' },
+  { id: 'trabajar', nombre: 'Para embalar' },
+  { id: 'fabricando', nombre: 'En fabricación' },
+  { id: 'fallas', nombre: 'Con problemas' },
   { id: 'listos', nombre: 'Embalados' },
 ] as const;
 
@@ -46,13 +47,13 @@ function cuandoSale(p: PedidoResumen, hoy: string) {
 export default async function EmbalajePage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const { ver: verParam } = await searchParams;
   const ver = VISTAS.some((v) => v.id === verParam) ? (verParam as (typeof VISTAS)[number]['id']) : 'trabajar';
-  const { supabase } = await miembroActual();
+  const { miembro, supabase } = await miembroActual();
   const hoy = hoyAR();
 
   const { data } = await supabase
     .from('pedidos_resumen')
     .select('*')
-    .in('etapa', ['en_fabricacion', 'lista', 'embalada'])
+    .in('etapa', ETAPAS_BANDEJA)
     .order('fecha_limite', { ascending: true })
     .limit(400);
   const pedidos = ((data ?? []) as PedidoResumen[]).filter(entraEnBandeja);
@@ -67,25 +68,28 @@ export default async function EmbalajePage({ searchParams }: { searchParams: Pro
     const r = resumen.get(p.id) ?? { ...VACIO, pedido_id: p.id };
     return { p, r, estado: estadoPedido(r), sale: cuandoSale(p, hoy) };
   });
-  const cuenta = {
-    trabajar: filas.filter((f) => f.estado !== 'embalado' && f.estado !== 'con_fallas').length,
-    fallas: filas.filter((f) => f.estado === 'con_fallas').length,
-    listos: filas.filter((f) => f.estado === 'embalado').length,
+  // En fabricación van aparte; el resto se reparte por estado del control.
+  const enVista = (f: (typeof filas)[number], v: string) => {
+    if (f.p.etapa === 'en_fabricacion' && f.estado !== 'con_fallas' && f.estado !== 'embalado') return v === 'fabricando';
+    if (f.estado === 'con_fallas') return v === 'fallas';
+    if (f.estado === 'embalado' || f.p.etapa === 'embalada') return v === 'listos';
+    return v === 'trabajar';
   };
-  const visibles = filas
-    .filter((f) => (ver === 'fallas' ? f.estado === 'con_fallas' : ver === 'listos' ? f.estado === 'embalado' : f.estado !== 'embalado' && f.estado !== 'con_fallas'))
-    .sort((a, b) => a.sale.dias - b.sale.dias || a.p.numero - b.p.numero);
+  const cuenta = Object.fromEntries(VISTAS.map((v) => [v.id, filas.filter((f) => enVista(f, v.id)).length])) as Record<(typeof VISTAS)[number]['id'], number>;
+  const visibles = filas.filter((f) => enVista(f, ver)).sort((a, b) => a.sale.dias - b.sale.dias || a.p.numero - b.p.numero);
 
   return (
     <>
       <div className="cabecera">
         <div>
           <h1>Embalaje</h1>
-          <p className="sub">Elegí un pedido, revisá cada mesa y confirmá el embalaje.</p>
+          <p className="sub">Tocá un pedido, revisá las mesas y confirmá que quedaron embaladas. Si ves que se terminó uno en fabricación, marcalo como fabricado.</p>
         </div>
-        <Link href="/embalaje/control" className="btn btn-chico">
-          Estado para administración
-        </Link>
+        {miembro.rol !== 'embalaje' && (
+          <Link href="/embalaje/control" className="btn btn-chico">
+            Estado para administración
+          </Link>
+        )}
       </div>
 
       {sinMigracion && (
@@ -104,7 +108,7 @@ export default async function EmbalajePage({ searchParams }: { searchParams: Pro
 
       {visibles.length === 0 ? (
         <div className="card vacio">
-          {ver === 'trabajar' ? 'No hay pedidos esperando armado ni embalaje.' : ver === 'fallas' ? 'No hay pedidos con fallas abiertas.' : 'Todavía no hay pedidos embalados.'}
+          {ver === 'trabajar' ? 'No hay pedidos fabricados esperando embalaje.' : ver === 'fabricando' ? 'No hay pedidos en fabricación.' : ver === 'fallas' ? 'No hay pedidos con problemas.' : 'Todavía no hay pedidos embalados.'}
         </div>
       ) : (
         <ul className="lista emb-bandeja">
@@ -117,6 +121,7 @@ export default async function EmbalajePage({ searchParams }: { searchParams: Pro
                 </div>
                 <div className="emb-cliente">{p.cliente_nombre}</div>
                 <div className="emb-productos">{p.productos || 'Sin productos cargados'}</div>
+                {p.etapa === 'en_fabricacion' && p.prov_resumen && <div className="xs faint" style={{ marginTop: 2 }}>{p.prov_resumen}</div>}
                 <div className="emb-meta">
                   <span className={sale.urgente ? 'emb-urgente' : undefined}>{sale.texto}</span>
                   <span>{nombreDe(ENVIOS, p.envio)}{p.cliente_localidad ? ` · ${p.cliente_localidad}` : ''}</span>
@@ -131,11 +136,9 @@ export default async function EmbalajePage({ searchParams }: { searchParams: Pro
                 </div>
                 <div className="acciones emb-etiquetas">
                   <ChipEtapa etapa={p.etapa} />
-                  {p.etapa === 'en_fabricacion' && <span className="chip">Llegó todo de proveedores</span>}
                   {r.fallas_abiertas > 0 && (
                     <span className="chip chip-atrasado">
-                      {r.fallas_abiertas} {r.fallas_abiertas === 1 ? 'falla' : 'fallas'}
-                      {r.fallas_graves > 0 ? ` · ${r.fallas_graves} grave${r.fallas_graves > 1 ? 's' : ''}` : ''}
+                      {r.fallas_abiertas} {r.fallas_abiertas === 1 ? 'problema' : 'problemas'}
                     </span>
                   )}
                 </div>
