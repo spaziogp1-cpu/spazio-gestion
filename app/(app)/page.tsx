@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { BarraAvance } from '@/components/avance';
 import { IconoMas } from '@/components/iconos';
 import { ListaTareas } from '@/components/tareas';
@@ -72,6 +73,7 @@ export default async function MiDia({ searchParams }: { searchParams: Promise<{ 
   const { ver } = await searchParams;
   const equipoVista = ver === 'general';
   const { miembro, supabase } = await miembroActual();
+  if (miembro.rol === 'embalaje') redirect('/embalaje');
   const lunes = inicioSemana(new Date().toISOString().slice(0, 10));
 
   let hechasQ = supabase.from('tareas').select('id', { count: 'exact', head: true }).eq('estado', 'hecha').gte('completada_en', `${lunes}T00:00:00-03:00`);

@@ -65,11 +65,10 @@ test('el pedido pasa a Embalada solo desde etapas anteriores', () => {
   assert.equal(pasaAEmbalada('lista', { ...listo, fallas_abiertas: 1 }), false);
 });
 
-test('bandeja: fabricadas, embaladas y en fabricación con todo recibido', () => {
-  assert.equal(entraEnBandeja({ etapa: 'lista', prov_pendientes: 1, prov_recibidos: 0 }), true);
-  assert.equal(entraEnBandeja({ etapa: 'embalada', prov_pendientes: 0, prov_recibidos: 0 }), true);
-  assert.equal(entraEnBandeja({ etapa: 'en_fabricacion', prov_pendientes: 0, prov_recibidos: 2 }), true);
-  assert.equal(entraEnBandeja({ etapa: 'en_fabricacion', prov_pendientes: 1, prov_recibidos: 1 }), false);
-  assert.equal(entraEnBandeja({ etapa: 'senado', prov_pendientes: 0, prov_recibidos: 0 }), false);
-  assert.equal(entraEnBandeja({ etapa: 'envio_coordinado', prov_pendientes: 0, prov_recibidos: 2 }), false);
+test('bandeja: solo fabricadas y embaladas', () => {
+  assert.equal(entraEnBandeja({ etapa: 'lista' }), true);
+  assert.equal(entraEnBandeja({ etapa: 'embalada' }), true);
+  assert.equal(entraEnBandeja({ etapa: 'en_fabricacion' }), false);
+  assert.equal(entraEnBandeja({ etapa: 'senado' }), false);
+  assert.equal(entraEnBandeja({ etapa: 'envio_coordinado' }), false);
 });

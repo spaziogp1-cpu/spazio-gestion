@@ -5,7 +5,13 @@ import { supabaseKey, supabaseUrl } from '@/lib/supabase/config';
 const PUBLICAS = ['/login', '/auth', '/api/cron', '/api/tiendanube/webhook', '/api/mcp', '/turnos', '/gift-card'];
 
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  // La ruta viaja como encabezado para que el layout sepa dónde está (rol "embalaje": solo esa sección).
+  const seguir = () => {
+    const headers = new Headers(request.headers);
+    headers.set('x-ruta', request.nextUrl.pathname);
+    return NextResponse.next({ request: { headers } });
+  };
+  let response = seguir();
 
   const supabase = createServerClient(supabaseUrl(), supabaseKey(), {
     cookies: {
@@ -14,7 +20,7 @@ export async function middleware(request: NextRequest) {
       },
       setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = seguir();
         cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
       },
     },

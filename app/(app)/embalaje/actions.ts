@@ -130,7 +130,10 @@ export async function reportarFalla(
     const { data: t } = await supabase
       .from('tareas')
       .insert({
-        titulo: `Resolver falla (${nombreCat.toLowerCase()}) en #${ped.numero} ${ped.cliente_nombre}`,
+        titulo:
+          categoria === 'otro'
+            ? `Problema en embalaje #${ped.numero} ${ped.cliente_nombre}: ${descripcion.length > 60 ? descripcion.slice(0, 60) + '…' : descripcion}`
+            : `Resolver falla (${nombreCat.toLowerCase()}) en #${ped.numero} ${ped.cliente_nombre}`,
         descripcion: `${descripcion}\nReportada en embalaje por ${miembro.nombre}. Gravedad: ${gravedad}.`,
         responsable_id: ped.responsable_id ?? ped.creado_por ?? miembro.id,
         creado_por: miembro.id,
@@ -211,16 +214,82 @@ export async function embalarControl(controlId: string, embalajeEntrada: unknown
   if (error) return { error: 'No se pudo confirmar el embalaje.' };
 
   // Si era la última mesa y no queda ninguna falla, el pedido pasa a "Embalada".
-  const [{ data: r }, { data: ped }] = await Promise.all([
-    supabase.from('embalaje_resumen').select('*').eq('pedido_id', c.pedido_id).maybeSingle(),
-    supabase.from('pedidos').select('etapa').eq('id', c.pedido_id).maybeSingle(),
-  ]);
   refrescar(c.pedido_id);
-  if (r && ped && pasaAEmbalada(ped.etapa as string, r as EmbalajeResumen)) {
-    const cambio = await cambiarEtapa(c.pedido_id, 'embalada');
-    if (!cambio.error) return { ok: 'Pedido completo: pasó a Embalada' };
-  }
+  if (await cerrarPedidoSiTermino(supabase, c.pedido_id)) return { ok: 'Pedido completo: pasó a Embalada' };
   return { ok: 'Mesa embalada' };
+}
+
+// ---------------------------------------------------------------------
+// Versión simple (la que usa el operario): una mesa se confirma con un toque.
+// Si vio algo, lo escribe: queda como observación, o como problema si no se puede entregar así.
+// ---------------------------------------------------------------------
+async function cerrarPedidoSiTermino(supabase: Supa, pedidoId: string): Promise<boolean> {
+  const [{ data: r }, { data: ped }] = await Promise.all([
+    supabase.from('embalaje_resumen').select('*').eq('pedido_id', pedidoId).maybeSingle(),
+    supabase.from('pedidos').select('etapa').eq('id', pedidoId).maybeSingle(),
+  ]);
+  if (r && ped && pasaAEmbalada(ped.etapa as string, r as EmbalajeResumen)) {
+    const cambio = await cambiarEtapa(pedidoId, 'embalada');
+    return !cambio.error;
+  }
+  return false;
+}
+
+// Marca la mesa revisada y embalada. Con `arreglado`, los problemas abiertos de esa mesa quedan resueltos.
+export async function confirmarEmbalada(controlId: string, observaciones: string | null, arreglado = false): Promise<Resultado> {
+  const { miembro, supabase } = await miembroActual();
+  const c = await leerControl(supabase, controlId);
+  if (!c) return { error: 'No se encontró la mesa.' };
+  const abiertas = await fallasAbiertasDe(supabase, controlId);
+  if (abiertas > 0 && !arreglado) return { error: 'Esta mesa tiene un problema sin resolver.' };
+  const ahora = new Date().toISOString();
+  if (abiertas > 0) {
+    await supabase
+      .from('fallas_calidad')
+      .update({ estado: 'resuelta', resolucion: observaciones?.trim() || 'Arreglado en embalaje', resuelta_por: miembro.id, resuelta_en: ahora })
+      .eq('control_id', controlId)
+      .eq('estado', 'abierta');
+    const { data: ts } = await supabase.from('fallas_calidad').select('tarea_id').eq('control_id', controlId).not('tarea_id', 'is', null);
+    const ids = (ts ?? []).map((t) => t.tarea_id as string);
+    if (ids.length) await supabase.from('tareas').update({ estado: 'hecha' }).in('id', ids).neq('estado', 'hecha');
+  }
+  const { error } = await supabase
+    .from('controles_calidad')
+    .update({
+      estado: 'embalada',
+      observaciones: observaciones?.trim() || null,
+      bultos: 1,
+      revisado_por: miembro.id,
+      revisado_en: ahora,
+      embalado_por: miembro.id,
+      embalado_en: ahora,
+    })
+    .eq('id', controlId);
+  if (error) return { error: 'No se pudo guardar.' };
+  refrescar(c.pedido_id);
+  if (await cerrarPedidoSiTermino(supabase, c.pedido_id)) return { ok: 'Pedido completo: pasó a Embalada' };
+  return { ok: 'Mesa embalada' };
+}
+
+// Todas las mesas sin problemas del pedido, embaladas de una vez.
+export async function embalarTodo(pedidoId: string): Promise<Resultado> {
+  const { miembro, supabase } = await miembroActual();
+  const [{ data: controles }, { data: fallas }] = await Promise.all([
+    supabase.from('controles_calidad').select('id, estado').eq('pedido_id', pedidoId),
+    supabase.from('fallas_calidad').select('control_id').eq('pedido_id', pedidoId).eq('estado', 'abierta'),
+  ]);
+  const conProblema = new Set((fallas ?? []).map((f) => f.control_id as string));
+  const ids = (controles ?? []).filter((c) => c.estado !== 'embalada' && !conProblema.has(c.id as string)).map((c) => c.id as string);
+  if (ids.length === 0) return { error: 'No hay mesas para embalar.' };
+  const ahora = new Date().toISOString();
+  const { error } = await supabase
+    .from('controles_calidad')
+    .update({ estado: 'embalada', bultos: 1, revisado_por: miembro.id, revisado_en: ahora, embalado_por: miembro.id, embalado_en: ahora })
+    .in('id', ids);
+  if (error) return { error: 'No se pudo guardar.' };
+  refrescar(pedidoId);
+  if (await cerrarPedidoSiTermino(supabase, pedidoId)) return { ok: 'Pedido completo: pasó a Embalada' };
+  return { ok: conProblema.size ? 'Embaladas. Quedan mesas con problemas.' : 'Embaladas' };
 }
 
 // ---------------------------------------------------------------------

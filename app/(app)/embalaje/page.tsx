@@ -10,8 +10,8 @@ import type { EmbalajeResumen, PedidoResumen } from '@/lib/tipos';
 export const metadata: Metadata = { title: 'Embalaje' };
 
 const VISTAS = [
-  { id: 'trabajar', nombre: 'Para trabajar' },
-  { id: 'fallas', nombre: 'Con fallas' },
+  { id: 'trabajar', nombre: 'Para embalar' },
+  { id: 'fallas', nombre: 'Con problemas' },
   { id: 'listos', nombre: 'Embalados' },
 ] as const;
 
@@ -46,13 +46,13 @@ function cuandoSale(p: PedidoResumen, hoy: string) {
 export default async function EmbalajePage({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const { ver: verParam } = await searchParams;
   const ver = VISTAS.some((v) => v.id === verParam) ? (verParam as (typeof VISTAS)[number]['id']) : 'trabajar';
-  const { supabase } = await miembroActual();
+  const { miembro, supabase } = await miembroActual();
   const hoy = hoyAR();
 
   const { data } = await supabase
     .from('pedidos_resumen')
     .select('*')
-    .in('etapa', ['en_fabricacion', 'lista', 'embalada'])
+    .in('etapa', ['lista', 'embalada'])
     .order('fecha_limite', { ascending: true })
     .limit(400);
   const pedidos = ((data ?? []) as PedidoResumen[]).filter(entraEnBandeja);
@@ -81,11 +81,13 @@ export default async function EmbalajePage({ searchParams }: { searchParams: Pro
       <div className="cabecera">
         <div>
           <h1>Embalaje</h1>
-          <p className="sub">Elegí un pedido, revisá cada mesa y confirmá el embalaje.</p>
+          <p className="sub">Pedidos fabricados. Tocá uno, revisá las mesas y confirmá que quedaron embaladas.</p>
         </div>
-        <Link href="/embalaje/control" className="btn btn-chico">
-          Estado para administración
-        </Link>
+        {miembro.rol !== 'embalaje' && (
+          <Link href="/embalaje/control" className="btn btn-chico">
+            Estado para administración
+          </Link>
+        )}
       </div>
 
       {sinMigracion && (
@@ -104,7 +106,7 @@ export default async function EmbalajePage({ searchParams }: { searchParams: Pro
 
       {visibles.length === 0 ? (
         <div className="card vacio">
-          {ver === 'trabajar' ? 'No hay pedidos esperando armado ni embalaje.' : ver === 'fallas' ? 'No hay pedidos con fallas abiertas.' : 'Todavía no hay pedidos embalados.'}
+          {ver === 'trabajar' ? 'No hay pedidos fabricados esperando embalaje.' : ver === 'fallas' ? 'No hay pedidos con problemas.' : 'Todavía no hay pedidos embalados.'}
         </div>
       ) : (
         <ul className="lista emb-bandeja">
@@ -131,11 +133,9 @@ export default async function EmbalajePage({ searchParams }: { searchParams: Pro
                 </div>
                 <div className="acciones emb-etiquetas">
                   <ChipEtapa etapa={p.etapa} />
-                  {p.etapa === 'en_fabricacion' && <span className="chip">Llegó todo de proveedores</span>}
                   {r.fallas_abiertas > 0 && (
                     <span className="chip chip-atrasado">
-                      {r.fallas_abiertas} {r.fallas_abiertas === 1 ? 'falla' : 'fallas'}
-                      {r.fallas_graves > 0 ? ` · ${r.fallas_graves} grave${r.fallas_graves > 1 ? 's' : ''}` : ''}
+                      {r.fallas_abiertas} {r.fallas_abiertas === 1 ? 'problema' : 'problemas'}
                     </span>
                   )}
                 </div>
