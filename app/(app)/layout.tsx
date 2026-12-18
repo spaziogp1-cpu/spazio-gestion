@@ -4,10 +4,12 @@ import { Buscador } from '@/components/buscador';
 import { Sidebar, SoloEmbalaje, TabBar } from '@/components/navegacion';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { miembroActual } from '@/lib/sesion';
+import { debeCambiarContrasena, miembroActual } from '@/lib/sesion';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { miembro, supabase } = await miembroActual();
+  // Contraseña provisoria: antes de usar la app tiene que crear la suya.
+  if (await debeCambiarContrasena(supabase)) redirect('/cambiar-contrasena');
   const { count } = await supabase
     .from('notificaciones')
     .select('id', { count: 'exact', head: true })

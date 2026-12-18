@@ -23,6 +23,23 @@ export async function emailSesion(supabase: Cliente): Promise<string | null> {
   return user?.email ?? null;
 }
 
+// ¿Entró con una contraseña provisoria que todavía tiene que cambiar?
+// La marca la pone un administrador en Ajustes → Equipo (app_metadata.cambiar_contrasena).
+export async function debeCambiarContrasena(supabase: Cliente): Promise<boolean> {
+  const auth = supabase.auth as Cliente['auth'] & {
+    getClaims?: () => Promise<{ data: { claims?: { app_metadata?: Record<string, unknown> } } | null }>;
+  };
+  if (typeof auth.getClaims === 'function') {
+    const { data } = await auth.getClaims();
+    const meta = (data?.claims as { app_metadata?: Record<string, unknown> } | undefined)?.app_metadata;
+    if (meta) return meta.cambiar_contrasena === true;
+  }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user?.app_metadata?.cambiar_contrasena === true;
+}
+
 // Devuelve la persona del equipo que está usando la app.
 // Si alguien entró con un email que no es del equipo, lo saca.
 // Va con cache(): el layout y la página lo piden en la misma carga y así se resuelve una sola vez.

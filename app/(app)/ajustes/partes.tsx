@@ -256,6 +256,7 @@ export function AsistenteIA({ claves }: { claves: ClaveIA[] }) {
 function ContrasenaDe({ miembroId }: { miembroId: string }) {
   const [estado, accion, guardando] = useActionState<EstadoAjustes, FormData>(definirContrasena.bind(null, miembroId), {});
   const [valor, setValor] = useState('');
+  const [provisoria, setProvisoria] = useState(true);
   return (
     <div className="form-bloque" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
       <div className="campo">
@@ -269,6 +270,7 @@ function ContrasenaDe({ miembroId }: { miembroId: string }) {
             onClick={() => {
               const fd = new FormData();
               fd.set('password', valor);
+              fd.set('provisoria', provisoria ? 'si' : 'no');
               startTransition(() => accion(fd));
             }}
           >
@@ -276,6 +278,10 @@ function ContrasenaDe({ miembroId }: { miembroId: string }) {
           </button>
         </div>
       </div>
+      <label className="small" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <input type="checkbox" checked={provisoria} onChange={(e) => setProvisoria(e.target.checked)} /> Es provisoria: pedirle que
+        cree la suya cuando entre
+      </label>
       {estado.ok && <p className="aviso aviso-ok">{estado.ok}</p>}
       {estado.error && <p className="error-form">{estado.error}</p>}
     </div>

@@ -196,7 +196,10 @@ export async function definirContrasena(miembroId: string, _prev: EstadoAjustes,
     const { crearAdmin } = await import('@/lib/supabase/admin');
     const admin = crearAdmin();
     const email = m.email.toLowerCase();
-    const creado = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+    // Si es provisoria, al entrar la app le pide que cree la suya (marca en app_metadata, que el usuario no puede tocar).
+    const provisoria = fd.get('provisoria') !== 'no';
+    const app_metadata = { cambiar_contrasena: provisoria };
+    const creado = await admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata });
     if (creado.error) {
       // Ya tenía usuario: se busca y se le cambia la contraseña.
       let id: string | null = null;
@@ -207,10 +210,14 @@ export async function definirContrasena(miembroId: string, _prev: EstadoAjustes,
         if (data.users.length < 200) break;
       }
       if (!id) return { error: `No se pudo crear el usuario: ${creado.error.message}` };
-      const { error } = await admin.auth.admin.updateUserById(id, { password, email_confirm: true });
+      const { error } = await admin.auth.admin.updateUserById(id, { password, email_confirm: true, app_metadata });
       if (error) return { error: `No se pudo cambiar la contraseña: ${error.message}` };
     }
-    return { ok: `Listo. Pasale la contraseña por privado; la puede cambiar en Ajustes.` };
+    return {
+      ok: provisoria
+        ? 'Listo. Pasale la contraseña provisoria por privado: cuando entre con su email, la app le va a pedir que cree la suya.'
+        : 'Listo. Pasale la contraseña por privado; la puede cambiar en Ajustes.',
+    };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
