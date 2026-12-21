@@ -1,5 +1,6 @@
 'use client';
 
+import { linkPlano, pedidoPlano, tienePlano } from '@/lib/planos/catalogo';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { entradasVisibles } from '@/lib/cotizador/motor';
@@ -600,6 +601,9 @@ function ItemPresupuesto({
               </div>
             </div>
           )}
+          {tienePlano(producto.nombre) && (
+            <PlanoBoton producto={producto.nombre} valores={item.valores} />
+          )}
           <div className="fila fila-2m">
             <div className="campo">
               <label htmlFor={`c-${item.key}`}>Cantidad</label>
@@ -950,5 +954,22 @@ function Desglose({
       )}
       <p className="xs quiet" style={{ margin: '6px 0 0' }}>Solo para este presupuesto: la receta del producto no cambia. El cliente no ve el desglose.</p>
     </details>
+  );
+}
+
+/** Botón para bajar el plano con las medidas que se están cotizando (del Drive o armado a medida). */
+function PlanoBoton({ producto, valores }: { producto: string; valores: Record<string, string> }) {
+  const pedido = pedidoPlano(producto, valores);
+  if (pedido.tipo === 'faltan-medidas')
+    return <p className="small quiet">Completá las medidas para bajar el plano.</p>;
+  return (
+    <div className="acciones" style={{ marginTop: 4 }}>
+      <a className="btn btn-chico" href={linkPlano(producto, valores)} target="_blank" rel="noopener">
+        Ver plano
+      </a>
+      <a className="btn btn-fantasma btn-chico" href={linkPlano(producto, valores) + '&descargar'}>
+        Descargar plano (PDF)
+      </a>
+    </div>
   );
 }

@@ -170,6 +170,28 @@ las evalúa `formula.ts`, un intérprete propio que nunca ejecuta código.
 - Para cargar una lista nueva de Vidpro desde su Excel: `python3 scripts/cotizador/generar_listas.py
   lista.xlsx salida.sql` genera el SQL (solo agrega lo que falta; los cambios de precio se hacen en el panel).
 
+## Planos a medida (cotizador)
+
+En cada producto del cotizador (mientras se cotiza y en la ficha del presupuesto) hay **Ver plano** y
+**Descargar plano**. La ruta es `/cotizador/plano?producto=Mesa Luna&L=130&P=70&H=40`.
+
+- **Si la medida ya tiene plano** en la carpeta PLANOS del Drive (la de Fede), baja ese PDF.
+- **Si no**, arma uno nuevo con el mismo formato (A3, planta/frente/costado acotados, despiece con
+  cada vidrio, total de piezas y m²). Compara los planos del modelo entre sí y usa la regla que
+  cumplen todos (p. ej. "bases de alto − 1", "patas a 8 cm del borde"); las cotas se miden sobre el
+  dibujo nuevo. Si el modelo tiene un solo plano, lo estira en proporción. El pie del plano dice de
+  qué planos salió y pide verificar antes de cortar.
+- Astra Dúo, Astra Dúo Recta y Binario (dos mesas o dos alturas en un plano) abren la carpeta del Drive.
+- Código en `lib/planos/`: `analizar.ts` (lee un plano), `ajustar.ts` (reglas entre planos),
+  `dibujar.ts` (arma la hoja y el PDF), `catalogo.ts` (producto → carpeta del Drive), `drive.ts`.
+- `lib/planos/plantillas.json` es la copia de los planos que trae la app (dibujos ya leídos), y
+  `carpetas.json` los ids de las carpetas. Cuando se suben planos nuevos al Drive, se regenera con
+  `python3 scripts/planos/extraer.py indice.json lib/planos/plantillas.json` (el índice lista id de
+  Drive, ruta dentro de PLANOS y el PDF bajado).
+- **Opcional, recomendado:** compartir la carpeta PLANOS (lector) con el email de la cuenta de servicio
+  de `GOOGLE_SERVICE_ACCOUNT_JSON`. Así la app ve al instante los planos que se suban y los baja sin
+  pedir sesión de Google; sin eso usa la copia incorporada y manda al link del Drive.
+
 ## Para desarrollar
 
 ```bash
