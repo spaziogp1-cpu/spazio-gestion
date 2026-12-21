@@ -7,6 +7,7 @@ import { fechaCorta, fechaHora, hoyAR } from '@/lib/fechas';
 import { linkWhatsApp, plata } from '@/lib/formato';
 import { miembroActual } from '@/lib/sesion';
 import { AccionesPresupuesto, Notas } from './partes';
+import { linkPlano, tienePlano } from '@/lib/planos/catalogo';
 
 export const metadata: Metadata = { title: 'Presupuesto' };
 
@@ -20,6 +21,7 @@ type Item = {
   precio_unitario_cuotas: number;
   total: number;
   estimado: boolean;
+  valores: Record<string, unknown> | null;
   cot_productos: { foto_url: string | null } | null;
 };
 type Calculo = {
@@ -126,6 +128,15 @@ export default async function PresupuestoPage({ params }: { params: Promise<{ id
                         </div>
                         <div className="item-detalle">{i.detalle}</div>
                         {i.cantidad > 1 && <div className="small quiet">{plata(i.precio_unitario)} c/u</div>}
+                        {tienePlano(i.titulo) && (
+                          <div className="small" style={{ marginTop: 2 }}>
+                            <a href={linkPlano(i.titulo, i.valores ?? {})} target="_blank" rel="noopener">
+                              Ver plano
+                            </a>
+                            {' · '}
+                            <a href={linkPlano(i.titulo, i.valores ?? {}) + '&descargar'}>Descargar plano</a>
+                          </div>
+                        )}
                         {i.estimado && (
                           <div className="small" style={{ color: 'var(--warn)' }}>
                             Hay un precio estimado: confirmalo con el proveedor antes de cerrar la venta.
