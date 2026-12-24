@@ -1,17 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { SECCIONES } from '@/components/navegacion';
+import { seccionesPara } from '@/components/navegacion';
 import { SelectorTema } from '@/components/tema';
 
-export default function MenuMas() {
+export default function MenuMas({ finanzas }: { finanzas: boolean }) {
   return (
     <>
       <div className="cabecera">
         <h1>Secciones</h1>
       </div>
       <div className="menu-mas">
-        {SECCIONES.map(({ href, nombre, Icono, color }) => (
+        {seccionesPara('equipo', finanzas).map(({ href, nombre, Icono, color }) => (
           <Link key={href} href={href} className={`card menu-mas-item vidrio-${color}`}>
             <Icono />
             <span>{nombre}</span>

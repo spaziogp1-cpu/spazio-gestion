@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { crearAdmin } from '@/lib/supabase/admin';
-import { PERMISO_COSTOS, permisosDe } from './cotizador';
+import { PERMISO_COSTOS, PERMISO_FINANZAS, permisosDe } from './cotizador';
 import { ejecutarHerramienta, herramientasPara } from './herramientas';
 
 // Servidor MCP (Model Context Protocol, transporte HTTP sin sesión) para conectar
@@ -15,6 +15,8 @@ Respondé en español rioplatense. Las fechas son de Buenos Aires (AAAA-MM-DD). 
 Antes de cambiar algo (etapa, pago, entrega), confirmá con la persona si el pedido no es evidente.
 Para cargar una venta nueva usá crear_pedido: pedí lo que falte (cliente, canal, productos con medidas y color, total, seña, envío), mostrá el resumen y creala solo cuando la persona confirme.`;
 const INSTRUCCIONES_COTIZADOR = `También podés configurar el cotizador: productos, márgenes y recetas (las herramientas cotizador_*). Antes de armar o cambiar una receta leé cotizador_guia. Los cambios de receta quedan en borrador: probalos con cotizador_probar, mostrale el resultado a la persona y publicá (cotizador_publicar) solo cuando te lo confirme. Estos datos incluyen costos internos: no los pongas en textos para clientes.`;
+
+const INSTRUCCIONES_FINANZAS = `También podés anotar y consultar los ingresos y egresos del negocio (herramientas finanzas_*), que se escriben solos en la planilla Huber. Si la persona manda una foto, un PDF o un audio de un comprobante, leé fecha, monto, destinatario y cuenta; proponé tipo, categoría y medio; mostrale el resumen y registralo cuando confirme. Si un dato no se lee bien (sobre todo el monto), preguntalo: no lo adivines. La imagen no se guarda en la app: si quiere dejarla adjunta, se sube desde la sección Ingresos y egresos. Estos datos son privados: solo los ven Teo y Agui, no los pongas en notas, tareas ni mensajes para otras personas del equipo.`;
 
 type Pedido = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, any> };
 
@@ -63,7 +65,7 @@ export async function atenderMcp(request: NextRequest, claveRuta?: string) {
           protocolVersion: VERSIONES.includes(pedida) ? pedida : VERSIONES[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: 'spazio-gestion', title: 'Spazio Gestión', version: '1.0.0' },
-          instructions: `${INSTRUCCIONES}${ctx.permisos.has(PERMISO_COSTOS) ? `\n${INSTRUCCIONES_COTIZADOR}` : ''}\nQuien usa esta conexión es ${yo.nombre}.`,
+          instructions: `${INSTRUCCIONES}${ctx.permisos.has(PERMISO_COSTOS) ? `\n${INSTRUCCIONES_COTIZADOR}` : ''}${ctx.permisos.has(PERMISO_FINANZAS) ? `\n${INSTRUCCIONES_FINANZAS}` : ''}\nQuien usa esta conexión es ${yo.nombre}.`,
         });
       }
       case 'ping':

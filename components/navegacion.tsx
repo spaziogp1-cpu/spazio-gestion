@@ -13,6 +13,7 @@ import {
   IconoContenido,
   IconoEmbalaje,
   IconoEntregas,
+  IconoFinanzas,
   IconoGiftCard,
   IconoCotizador,
   IconoInicio,
@@ -42,6 +43,7 @@ export const SECCIONES = [
   { href: '/showroom', nombre: 'Showroom', Icono: IconoShowroom, color: 'verde' },
   { href: '/objetivos', nombre: 'Objetivos', Icono: IconoObjetivos, color: 'rojo' },
   { href: '/proveedores', nombre: 'Proveedores', Icono: IconoProveedores, color: 'bronce' },
+  { href: '/finanzas', nombre: 'Ingresos y egresos', Icono: IconoFinanzas, color: 'verde' },
   { href: '/clientes', nombre: 'Clientes', Icono: IconoClientes, color: 'naranja' },
   { href: '/gift-cards', nombre: 'Gift cards', Icono: IconoGiftCard, color: 'amarillo' },
   { href: '/contenido', nombre: 'Contenido', Icono: IconoContenido, color: 'rosa' },
@@ -56,11 +58,13 @@ function activo(path: string, href: string) {
 }
 
 // Quien tiene el rol "embalaje" solo ve la sección Embalaje.
-export function seccionesPara(rol: string) {
-  return rol === 'embalaje' ? SECCIONES.filter((s) => s.href === '/embalaje') : SECCIONES;
+// "Ingresos y egresos" aparece solo para quienes están en finanzas_accesos.
+export function seccionesPara(rol: string, finanzas = false) {
+  if (rol === 'embalaje') return SECCIONES.filter((s) => s.href === '/embalaje');
+  return finanzas ? SECCIONES : SECCIONES.filter((s) => s.href !== '/finanzas');
 }
 
-export function Sidebar({ nombre, avisos, rol = 'equipo' }: { nombre: string; avisos: number; rol?: string }) {
+export function Sidebar({ nombre, avisos, rol = 'equipo', finanzas = false }: { nombre: string; avisos: number; rol?: string; finanzas?: boolean }) {
   const path = usePathname();
   const soloEmbalaje = rol === 'embalaje';
   return (
@@ -76,7 +80,7 @@ export function Sidebar({ nombre, avisos, rol = 'equipo' }: { nombre: string; av
           <BotonBuscar />
         </>
       )}
-      {seccionesPara(rol).map(({ href, nombre, Icono }) => (
+      {seccionesPara(rol, finanzas).map(({ href, nombre, Icono }) => (
         <Link key={href} href={href} className="navlink" aria-current={activo(path, href) ? 'page' : undefined}>
           <Icono className="navlink-icono" />
           <span className="navlink-txt">{nombre}</span>

@@ -4,6 +4,7 @@ import { Buscador } from '@/components/buscador';
 import { Sidebar, SoloEmbalaje, TabBar } from '@/components/navegacion';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { puedeFinanzas } from '@/lib/finanzas/permisos';
 import { debeCambiarContrasena, miembroActual } from '@/lib/sesion';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -16,6 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .eq('usuario_id', miembro.id)
     .is('leida_en', null);
   const avisos = count ?? 0;
+  const finanzas = await puedeFinanzas();
   const soloEmbalaje = miembro.rol === 'embalaje';
   if (soloEmbalaje) {
     const ruta = (await headers()).get('x-ruta') ?? '';
@@ -23,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   return (
     <div className="shell">
-      <Sidebar nombre={miembro.nombre} avisos={avisos} rol={miembro.rol} />
+      <Sidebar nombre={miembro.nombre} avisos={avisos} rol={miembro.rol} finanzas={finanzas} />
       <main className="main">
         <div className="contenido">
           {!soloEmbalaje && <BotonBuscar className="buscar-movil" />}
@@ -32,7 +34,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </main>
       <TabBar avisos={avisos} rol={miembro.rol} />
       <AvisosEnVivo usuarioId={miembro.id} />
-      {soloEmbalaje ? <SoloEmbalaje /> : <Buscador />}
+      {soloEmbalaje ? <SoloEmbalaje /> : <Buscador finanzas={finanzas} />}
     </div>
   );
 }

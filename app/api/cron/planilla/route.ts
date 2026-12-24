@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { sincronizarHuber } from '@/lib/finanzas/sync';
 import { importarDeOriginal } from '@/lib/planilla/importar-origen';
 import { sincronizarPendientes } from '@/lib/planilla/sync';
 import { subirPendientes } from '@/lib/remitos/servicio';
@@ -33,8 +34,10 @@ async function correr(request: NextRequest) {
   });
   // Remitos que no se pudieron subir a Drive.
   const remitos = await subirPendientes().catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+  // Ingresos y egresos ↔ planilla Huber (no frena lo demás si falla; el error se ve en la sección).
+  const huber = await sincronizarHuber(db).catch((e) => ({ ok: false, error: e instanceof Error ? e.message : String(e) }));
   const ok = !('error' in importadas) && !('error' in escritos);
-  return NextResponse.json({ ok, importadas, escritos, remitos }, { status: ok ? 200 : 500 });
+  return NextResponse.json({ ok, importadas, escritos, remitos, huber: { ok: huber.ok } }, { status: ok ? 200 : 500 });
 }
 
 export const GET = correr;

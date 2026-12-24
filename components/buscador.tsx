@@ -40,7 +40,7 @@ function guardarReciente(q: string) {
 
 type Opcion = { clave: string; href: string };
 
-export function Buscador() {
+export function Buscador({ finanzas = false }: { finanzas?: boolean }) {
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
   const [q, setQ] = useState('');
@@ -114,8 +114,8 @@ export function Buscador() {
   const accionesQueCoinciden = useMemo(() => {
     const t = sinAcentos(q);
     if (t.length < 2) return [];
-    return ACCIONES.filter((a) => sinAcentos(a.claves).split(' ').some((w) => w.startsWith(t)) || sinAcentos(a.nombre).startsWith(t)).slice(0, 3);
-  }, [q]);
+    return ACCIONES.filter((a) => (finanzas || a.href !== '/finanzas') && (sinAcentos(a.claves).split(' ').some((w) => w.startsWith(t)) || sinAcentos(a.nombre).startsWith(t))).slice(0, 3);
+  }, [q, finanzas]);
 
   const grupos = useMemo(() => agrupar(resp?.resultados ?? []), [resp]);
 

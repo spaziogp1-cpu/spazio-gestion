@@ -19,6 +19,8 @@ type Args = Record<string, unknown>;
 type Ctx = { db: Cliente; yo: Yo };
 
 export const PERMISO_COSTOS = 'cotizador.costos';
+/** Solo quienes están en la tabla finanzas_accesos. */
+export const PERMISO_FINANZAS = 'finanzas';
 
 export type HerramientaCotizador = {
   name: string;
@@ -552,7 +554,11 @@ export const HERRAMIENTAS_COTIZADOR: HerramientaCotizador[] = [
 export async function permisosDe(db: Cliente, equipoId: string): Promise<Set<string>> {
   const { data: m } = await db.from('equipo').select('rol, activo').eq('id', equipoId).maybeSingle();
   if (!m?.activo) return new Set();
-  if (m.rol === 'admin') return new Set([PERMISO_COSTOS]);
+  // Ingresos y egresos es por persona, no por rol: ni los admin lo tienen si no están en la lista.
+  const { data: fin } = await db.from('finanzas_accesos').select('equipo_id').eq('equipo_id', equipoId).maybeSingle();
+  const extra = fin ? [PERMISO_FINANZAS] : [];
+  if (m.rol === 'admin') return new Set([PERMISO_COSTOS, ...extra]);
   const { data } = await db.from('permisos').select('permiso').eq('rol', m.rol);
-  return new Set((data ?? []).map((x: { permiso: string }) => x.permiso));
+  const delRol = (data ?? []).map((x: { permiso: string }) => x.permiso).filter((p: string) => p !== PERMISO_FINANZAS);
+  return new Set([...delRol, ...extra]);
 }

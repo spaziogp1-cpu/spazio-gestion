@@ -10,6 +10,7 @@ import { ubicarPendientes } from '@/lib/entregas/ubicar';
 import { actualizarPedido as actualizarEnPlanilla, agregarPedido as agregarAPlanilla, anotarPendiente } from '@/lib/planilla/sync';
 import { armarResumen } from '@/lib/resumen';
 import { HERRAMIENTAS_COTIZADOR } from './cotizador';
+import { HERRAMIENTAS_FINANZAS } from './finanzas';
 import { ErrorUsuario } from './errores';
 
 // Herramientas que la IA (Claude o ChatGPT) puede usar sobre los datos de la app.
@@ -580,6 +581,7 @@ export const HERRAMIENTAS: Herramienta[] = [
     },
   },
   ...HERRAMIENTAS_COTIZADOR,
+  ...HERRAMIENTAS_FINANZAS,
 ];
 
 /** Las herramientas que puede usar una persona según sus permisos. */
