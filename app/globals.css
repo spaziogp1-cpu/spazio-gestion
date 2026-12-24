@@ -1398,3 +1398,20 @@ div.emb-mesa-cabecera { cursor: default; }
 .emb-buscador input[type='search'] { min-height: 52px; font-size: 17px; border-radius: var(--r-lg); padding-left: 16px; }
 .emb-buscador-limpiar { position: absolute; right: 6px; min-height: 40px; width: 40px; padding: 0; font-size: 16px; }
 button.filtro { font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; }
+
+/* Ingresos y egresos */
+.fin-kpis { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.fin-kpis .card + .card { margin-top: 0; }
+.fin-meses td, .fin-meses th { padding-right: 10px; font-size: 13px; white-space: nowrap; }
+.fin-meses td:last-child, .fin-meses th:last-child { padding-right: 0; }
+.fin-monto { font-size: 24px; font-weight: 680; letter-spacing: -0.02em; line-height: 1.25; margin: 2px 0; }
+.fin-fila { border-bottom: 1px solid var(--line); display: flex; align-items: center; flex-wrap: wrap; }
+.lista li:last-child .fin-fila { border-bottom: 0; }
+.fin-fila-btn {
+  flex: 1 1 260px; min-width: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 18px;
+  background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+}
+.fin-fila-btn:hover { background: var(--surface-2); }
+.fin-fila-btn:focus-visible { outline: 2px solid var(--foco); outline-offset: -2px; }
+.fin-fila-txt { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .fin-kpis { grid-template-columns: 1fr 1fr; } .fin-kpis .card-pad { padding: 12px; } .fin-monto { font-size: 18px; } }

@@ -142,6 +142,11 @@ export const IconoBuscar = (p: P) => (
     <path d="m20 20-4.2-4.2" />
   </svg>
 );
+export const IconoFinanzas = (p: P) => (
+  <svg {...base} {...p}>
+    <path d="M8 20V5M4.5 8.5 8 5l3.5 3.5M16 4v15M12.5 15.5 16 19l3.5-3.5" />
+  </svg>
+);
 export const IconoGiftCard = (p: P) => (
   <svg {...base} {...p}>
     <rect x="3" y="6" width="18" height="13" rx="2" />

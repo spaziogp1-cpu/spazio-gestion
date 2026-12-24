@@ -49,6 +49,7 @@ Stack: Next.js + Supabase + Vercel. La especificación completa está en el docu
 27. `supabase/migrations/0033_costos_y_cuentas_corrientes.sql` — costo total de cada pedido (suma de lo que cobra cada proveedor) y cuenta corriente con cada proveedor (pedidos con costo menos pagos)
 28. `supabase/importaciones/2026-12_costos_huber.sql` — completa el costo de los pedidos que no tienen precios de proveedores con la columna COSTO de la planilla Huber
 29. `supabase/migrations/0034_embalaje_calidad.sql` — embalaje y control de calidad: cada mesa se revisa (armado, estabilidad, funcionamiento, vidrio…), las fallas quedan registradas con foto y tarea para quien vendió, y al embalar la última mesa el pedido pasa solo a «Embalada»
+30. `supabase/migrations/0036_finanzas.sql` — ingresos y egresos: sección privada (solo Teo y Agui, por persona y no por rol) que va y viene con la planilla Huber
 
 ## Variables en Vercel (Settings → Environment Variables)
 
@@ -143,6 +144,20 @@ del cotizador (`lib/ia/cotizador.ts`): guía de recetas, catálogo de insumos, l
 crear y editar productos y márgenes, guardar el borrador de una receta, probarla con medidas,
 publicarla y descartar el borrador. Hacen lo mismo que `/cotizador/admin/productos` (mismas
 validaciones antes de publicar); los demás no las ven en la lista ni las pueden llamar.
+
+## Ingresos y egresos
+
+`/finanzas` muestra y carga los movimientos de la planilla Huber («Cobros Negocio» y «Gastos Negocio»).
+
+- **Acceso**: solo las personas de `finanzas_accesos`. Un admin que no esté en esa tabla no la ve, y la tabla
+  solo se cambia por SQL. Las reglas están en la base (RLS), en la pantalla y en el asistente de IA.
+- **Huber**: el link se pega una vez en la sección (queda en la base, no en el código). Se sincroniza al guardar, con
+  «Actualizar con Huber» y cada 15 minutos (`/api/cron/planilla`). Las filas no tienen número propio: `lib/finanzas/huber.ts`
+  las reconoce por su contenido. Si de golpe faltan muchas filas o cambian las columnas, frena sin tocar nada.
+- **Cuentas**: las mismas que «EERR Financiero». «Proveedores en CC» (mercadería recibida), «Retiro Ahorro» y lo que no tiene
+  categoría se muestran aparte.
+- **Asistente**: herramientas `finanzas_*` (`lib/ia/finanzas.ts`). Claude lee la foto del comprobante en el chat y carga los
+  datos; la imagen no viaja a la app.
 
 ## Cotizador (fase 1: costos)
 
